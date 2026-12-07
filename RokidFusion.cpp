@@ -80,6 +80,7 @@ void RokidFusion::reset() noexcept
     have_last_angles_ = false;
     yaw_rate_ = 0.0;
     pitch_rate_ = 0.0;
+    last_omega_ = {};
     // The gyro bias is a property of the sensor, so a known estimate is kept
     // across resets (e.g. a display change re-initialising the device).
 }
@@ -190,6 +191,8 @@ bool RokidFusion::update(const Vec3& accel, const Vec3& gyro, uint64_t timestamp
     pending_.y += yaw_rate * dt_ns_d;
     pending_.z += roll_rate * dt_ns_d;
 
+    last_omega_ = corrected;
+
     // --- Mahony orientation update ------------------------------------------
     Vec3 omega = corrected;
     if (accel_usable) {
@@ -252,6 +255,33 @@ void RokidFusion::recenter() noexcept
     yaw_reference_ = std::atan2(forward.y, forward.x);
     pending_ = {};
     have_last_angles_ = false; // yaw jumps with the new reference
+}
+
+void RokidFusion::head_basis(double predict_seconds, Vec3& right, Vec3& up, Vec3& forward) const noexcept
+{
+    // Extrapolate the orientation with the latest angular velocity.
+    Quat q = q_;
+    const double rate = length(last_omega_);
+    const double angle = rate * predict_seconds;
+    if (predict_seconds > 0.0 && rate > 1e-9 && std::isfinite(angle)) {
+        const double s = std::sin(0.5 * angle) / rate;
+        q = normalize(multiply(q_, Quat{ std::cos(0.5 * angle),
+            last_omega_.x * s, last_omega_.y * s, last_omega_.z * s }));
+    }
+
+    const Vec3 r = rotate(q, { 1.0, 0.0, 0.0 });
+    const Vec3 u = rotate(q, { 0.0, head_up_sign_, 0.0 });
+    const Vec3 f = cross(u, r);
+
+    // Remove the recentred heading: rotate about Z by -yaw_reference_.
+    const double c = std::cos(yaw_reference_);
+    const double sn = std::sin(yaw_reference_);
+    auto unyaw = [c, sn](const Vec3& v) noexcept {
+        return Vec3{ c * v.x + sn * v.y, -sn * v.x + c * v.y, v.z };
+    };
+    right = unyaw(r);
+    up = unyaw(u);
+    forward = unyaw(f);
 }
 
 RokidFusion::ViewDelta RokidFusion::take_view_delta() noexcept

@@ -80,6 +80,11 @@ public:
 	// Returns false until the fusion has initialised.
 	bool get_orientation(double& yaw, double& pitch, double& roll) noexcept;
 	bool get_orientation_quat(RokidFusion::Quat& q) noexcept;
+	// Physical head axes (right, up, forward) in a recentred, right-handed,
+	// Z-up world frame; +X is forward at the last recenter.
+	bool get_head_basis(double predict_seconds, RokidFusion::Vec3& right,
+		RokidFusion::Vec3& up, RokidFusion::Vec3& forward) noexcept;
+
 	// Orientation extrapolated ahead by the given time, to hide latency.
 	bool get_orientation_predicted(double seconds, double& yaw, double& pitch, double& roll) noexcept;
 

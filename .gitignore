@@ -44,3 +44,8 @@
 /.vs/Vardian_Project
 /Vardian_Setup/.vs/Vardian_Setup/v17
 /Win32
+
+# Build intermediates
+/Vardian/x64/
+RokidUnity/Native/bin/
+RokidUnity/Native/obj/

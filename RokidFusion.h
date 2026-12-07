@@ -53,6 +53,12 @@ public:
         pitch_rate = pitch_rate_;
     }
 
+    // Head axes in a gravity-aligned, recentred world frame (right-handed,
+    // Z up, +X = forward at the last recenter, +Y = left), optionally
+    // extrapolated ahead with the latest angular velocity. Unlike the raw
+    // sensor axes these are physical: right, up and forward of the head.
+    void head_basis(double predict_seconds, Vec3& right, Vec3& up, Vec3& forward) const noexcept;
+
     // Makes the current heading the zero yaw for yaw_pitch_roll().
     void recenter() noexcept;
 
@@ -93,4 +99,7 @@ private:
     double last_pitch_ = 0.0;
     double yaw_rate_ = 0.0;
     double pitch_rate_ = 0.0;
+
+    // Latest bias-corrected angular velocity (sensor frame, rad/s).
+    Vec3 last_omega_{};
 };

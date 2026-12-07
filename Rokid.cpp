@@ -466,6 +466,16 @@ bool Rokid::get_orientation(double& yaw, double& pitch, double& roll) noexcept {
 	return true;
 }
 
+bool Rokid::get_head_basis(double predict_seconds, RokidFusion::Vec3& right,
+	RokidFusion::Vec3& up, RokidFusion::Vec3& forward) noexcept {
+	std::lock_guard<std::mutex> lock(_mutex);
+	if (!_fusion.initialized()) {
+		return false;
+	}
+	_fusion.head_basis(predict_seconds, right, up, forward);
+	return true;
+}
+
 bool Rokid::get_orientation_predicted(double seconds, double& yaw, double& pitch, double& roll) noexcept {
 	std::lock_guard<std::mutex> lock(_mutex);
 	if (!_fusion.initialized()) {

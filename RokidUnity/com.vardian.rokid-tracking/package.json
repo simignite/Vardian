@@ -1,0 +1,8 @@
+{
+  "name": "com.vardian.rokid-tracking",
+  "version": "0.1.0",
+  "displayName": "Rokid Head Tracking (Vardian)",
+  "description": "3DoF head tracking for Rokid Max / Max 2 glasses on Windows, with a side-by-side stereo camera rig and automatic placement of the player window on the glasses' display.",
+  "unity": "2021.3",
+  "keywords": [ "rokid", "xr", "3dof", "head tracking", "stereo", "sbs" ]
+}
