@@ -4,7 +4,7 @@ import { RokidGlasses } from './rokid-webhid.js';
 // ---------------------------------------------------------------------------
 // Settings (kept in localStorage)
 
-const defaults = { mode: 'auto', predictionMs: 30, focalPx: 2360, ipdMm: 63, lowLatency: true };
+const defaults = { mode: 'auto', predictionMs: 30, focalPx: 2360, ipdMm: 63, lowLatency: true, recenterOnPutOn: true };
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('rokid-webhid') || '{}') };
 const save = () => localStorage.setItem('rokid-webhid', JSON.stringify(settings));
 
@@ -77,6 +77,10 @@ $('connect').addEventListener('click', async () => {
 });
 $('recenter').addEventListener('click', () => glasses.recenter());
 
+// Glasses' own controls (read from the sensor stream).
+glasses.addEventListener('puton', () => { if (settings.recenterOnPutOn) glasses.recenter(); });
+glasses.addEventListener('rawbutton', (e) => console.log('Rokid raw button/event byte:', e.detail.value));
+
 if (!RokidGlasses.isSupported()) {
   $('connect').disabled = true;
   showError(window.isSecureContext
@@ -145,6 +149,8 @@ function bindRange(id, key, format) {
 bindRange('prediction', 'predictionMs', (v) => `${v} ms`);
 bindRange('focal', 'focalPx', (v) => `${v}`);
 bindRange('ipd', 'ipdMm', (v) => `${v}`);
+$('recenterOnPutOn').checked = !!settings.recenterOnPutOn;
+$('recenterOnPutOn').addEventListener('change', () => { settings.recenterOnPutOn = $('recenterOnPutOn').checked; save(); });
 $('lowLatency').checked = !!settings.lowLatency;
 $('lowLatency').addEventListener('change', () => {
   settings.lowLatency = $('lowLatency').checked; save();
@@ -250,6 +256,8 @@ function updateStatus(mode, width, height) {
     const ypr = glasses.getYawPitchRoll(0);
     if (ypr) lines.push(`yaw ${fmt(ypr.yaw)}°  pitch ${fmt(ypr.pitch)}°  roll ${fmt(ypr.roll)}°`);
     else lines.push('Waiting for sensor data…');
+    const s = glasses.status;
+    if (s) lines.push(`brightness ${s.brightness}%  volume ${s.volume}%  ${s.worn ? 'worn' : 'not worn'}`);
     const d = glasses.debugInfo;
     lines.push(`raw ${d.rawReports} (id ${d.lastReportId}, ${d.lastReportBytes} B)  fused ${d.fused}  init ${d.initialized}  pages ${d.collections}`);
     if (d.lastHead) lines.push(`bytes: ${d.lastHead}`);

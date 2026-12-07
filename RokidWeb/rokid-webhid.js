@@ -216,6 +216,12 @@ export class RokidGlasses extends EventTarget {
     this.fusion = new RokidFusion();
     this.packets = 0;
     this.packetRate = 0;
+    /** { brightness, volume, worn, proximityRaw, keysRaw, eventRaw } or null before data arrives. */
+    this.status = null;
+    /** Latest raw sensor values in the glasses' own axes: m/s^2, rad/s, magnetometer units. */
+    this.accel = null;
+    this.gyro = null;
+    this.mag = null;
     this.lastSampleTime = 0; // performance.now() of the last fused sample
     this._lastAccel = null;
     this._rateWindowStart = 0;
@@ -311,6 +317,7 @@ export class RokidGlasses extends EventTarget {
     this.modelName = model ? model.name : device.productName;
     this.fusion.reset();
     this._lastAccel = null;
+    this.status = null;
     this._pendingRecenter = true;
     device.addEventListener('inputreport', this._onReport);
     navigator.hid.addEventListener('disconnect', this._onDisconnect);
@@ -323,6 +330,30 @@ export class RokidGlasses extends EventTarget {
     navigator.hid.removeEventListener('disconnect', this._onDisconnect);
     this.device = null;
     this.dispatchEvent(new CustomEvent('disconnect', { detail: { reason } }));
+  }
+
+  // Device state carried in every combined packet (verified on a Max 2 by
+  // pressing its buttons). Fires events on changes:
+  //   'puton' / 'takeoff'        proximity sensor (glasses worn or not)
+  //   'brightness' / 'volume'    detail.value 0-100, changed with the glasses' buttons
+  //   'rawbutton'                detail.value: undecoded byte 58, changes with some buttons
+  //   'status'                   detail: the full status object, on any change
+  _updateStatus(next) {
+    const prev = this.status;
+    next.worn = next.proximityRaw === 0;
+    this.status = next;
+    if (!prev) {
+      this.dispatchEvent(new CustomEvent('status', { detail: next }));
+      return;
+    }
+    let changed = false;
+    const fire = (name, value) => { changed = true; this.dispatchEvent(new CustomEvent(name, { detail: { value } })); };
+    if (next.worn !== prev.worn) fire(next.worn ? 'puton' : 'takeoff', next.worn);
+    if (next.brightness !== prev.brightness) fire('brightness', next.brightness);
+    if (next.volume !== prev.volume) fire('volume', next.volume);
+    if (next.eventRaw !== prev.eventRaw) fire('rawbutton', next.eventRaw);
+    if (next.keysRaw !== prev.keysRaw) changed = true;
+    if (changed) this.dispatchEvent(new CustomEvent('status', { detail: next }));
   }
 
   /** Diagnostics: what the device is actually sending. */
@@ -366,6 +397,16 @@ export class RokidGlasses extends EventTarget {
       accel = vec(9);
       gyro = vec(21);
       this._lastAccel = accel;
+      if (dv.byteLength >= base + 61) {
+        this.mag = vec(33);
+        this._updateStatus({
+          keysRaw: dv.getUint8(base + 45),
+          proximityRaw: dv.getUint8(base + 46),
+          eventRaw: dv.getUint8(base + 58),
+          brightness: dv.getUint8(base + 59),
+          volume: dv.getUint8(base + 60),
+        });
+      }
     } else if (type === PKT_SENSOR) {
       if (dv.byteLength < base + 33) return;
       const sensor = dv.getUint8(base + 1);
@@ -378,6 +419,8 @@ export class RokidGlasses extends EventTarget {
       return;
     }
 
+    this.accel = accel;
+    this.gyro = gyro;
     if (!this.fusion.update(accel, gyro, timestamp)) return;
     this.packets++;
     const now = performance.now();

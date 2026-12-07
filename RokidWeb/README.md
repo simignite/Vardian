@@ -74,7 +74,33 @@ function frame() {
 }
 ```
 
-Also available: `glasses.recenter()`, `glasses.connected`, `glasses.tracking`, `glasses.modelName`, `glasses.packetRate`, and `connect` / `disconnect` events. The module works with any renderer (Babylon.js, A-Frame, raw WebGL): it outputs only vectors.
+Also available: `glasses.recenter()`, `glasses.connected`, `glasses.tracking`, `glasses.modelName`, `glasses.packetRate`, and `connect` / `disconnect` events.
+
+The glasses' own state is read from every sensor packet:
+
+```js
+glasses.status;   // { brightness: 0-100, volume: 0-100, worn: true/false, proximityRaw, keysRaw, eventRaw }
+glasses.accel; glasses.gyro; glasses.mag;   // raw sensor values in the glasses' own axes
+
+glasses.addEventListener('puton', () => glasses.recenter());       // glasses put on
+glasses.addEventListener('takeoff', () => pauseMyApp());           // glasses taken off
+glasses.addEventListener('brightness', (e) => console.log(e.detail.value));
+glasses.addEventListener('volume', (e) => console.log(e.detail.value));
+glasses.addEventListener('rawbutton', (e) => console.log(e.detail.value)); // undecoded button byte
+```
+
+The demo page shows brightness, volume and worn state in its status panel and, with **Recenter on
+put-on** ticked, recenters whenever you put the glasses on.
+
+Brightness and volume are **read-only**. The glasses report them in every sensor packet, but
+changing them takes Rokid's USB vendor commands. Those go to the glasses' vendor interface (MI_03),
+which has no Windows driver by default, and Windows' HID driver cannot send them. Switching 2D/3D
+and refresh rate works the same way. Supporting those would mean installing the generic WinUSB
+driver on MI_03 (for example with Zadig, as administrator); after that, the DLL and Chrome's
+WebUSB could send the commands. The command format is documented only for older Rokid models, so
+it would need testing on the Max 2.
+
+ The module works with any renderer (Babylon.js, A-Frame, raw WebGL): it outputs only vectors.
 
 To supplement an existing WebXR app, keep your XR code for real headsets and, when `navigator.xr` offers nothing, drive your camera's rotation from `getPose()` and render the two eyes yourself, as `main.js` does.
 

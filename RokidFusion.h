@@ -68,6 +68,7 @@ public:
 
     Vec3 gyro_bias() const noexcept { return bias_; }
     bool is_stationary() const noexcept { return stationary_; }
+    bool gyro_bias_valid() const noexcept { return bias_valid_; }
 
 private:
     void initialize_from_accel(const Vec3& accel) noexcept;

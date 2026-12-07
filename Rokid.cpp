@@ -22,6 +22,7 @@ constexpr uint8_t ROKID_PKT_SENSOR = 4;    // old-style, one sensor per packet
 constexpr uint8_t ROKID_PKT_COMBINED = 17; // accel + gyro + mag in one packet
 constexpr uint8_t ROKID_SENSOR_ACCEL = 1;
 constexpr uint8_t ROKID_SENSOR_GYRO = 2;
+constexpr uint8_t ROKID_SENSOR_MAG = 3;
 
 const RokidModel kRokidModels[] = {
 	{ 0x162F, L"Rokid Max",   L"Rokid Max",   +1 },
@@ -224,6 +225,9 @@ Rokid::rokid_fusion_parse_usb_packet(const std::vector<char>& usb_buffer) noexce
 		if (packet->sensor_type == ROKID_SENSOR_ACCEL) {
 			last_accel = packet->vector;
 		}
+		else if (packet->sensor_type == ROKID_SENSOR_MAG) {
+			_status.mag = to_vec(packet->vector);
+		}
 		else if (packet->sensor_type == ROKID_SENSOR_GYRO) {
 			gyro_vect = packet->vector;
 			timestamp = packet->timestamp;
@@ -238,6 +242,13 @@ Rokid::rokid_fusion_parse_usb_packet(const std::vector<char>& usb_buffer) noexce
 		last_accel = accel_vect;
 		timestamp = packet->timestamp;
 		received = true;
+		_status.valid = true;
+		_status.brightness = packet->display_brightness;
+		_status.volume = packet->volume;
+		_status.proximity_raw = packet->proxy_sensor;
+		_status.keys_raw = packet->keys_pressed;
+		_status.event_raw = packet->_unknown_1[2];
+		_status.mag = to_vec(packet->magnetometer);
 		break;
 	}
 	default:
@@ -250,6 +261,21 @@ Rokid::rokid_fusion_parse_usb_packet(const std::vector<char>& usb_buffer) noexce
 	++_packets;
 
 	_fusion.update(to_vec(accel_vect), to_vec(gyro_vect), timestamp);
+
+	_status.packets = _packets;
+	_status.timestamp_ns = timestamp;
+	_status.accel = to_vec(accel_vect);
+	_status.gyro = to_vec(gyro_vect);
+	const uint64_t now_ms = GetTickCount64();
+	if (_rate_window_start == 0) {
+		_rate_window_start = now_ms;
+	}
+	++_rate_window_packets;
+	if (now_ms - _rate_window_start >= 1000) {
+		_status.sample_rate = static_cast<double>(_rate_window_packets) * 1000.0 / static_cast<double>(now_ms - _rate_window_start);
+		_rate_window_start = now_ms;
+		_rate_window_packets = 0;
+	}
 
 	// Raw integration, kept for the "fusion=false" mode.
 	if (_last_sensor_timestamp == 0 || timestamp <= _last_sensor_timestamp) {
@@ -398,6 +424,9 @@ bool Rokid::start() {
 		_last_sensor_timestamp = 0;
 		_packets = 0;
 		_fusion.reset();
+		_status = {};
+		_rate_window_start = 0;
+		_rate_window_packets = 0;
 	}
 	_stop = false;
 	_stopped = false;
@@ -464,6 +493,19 @@ bool Rokid::get_orientation(double& yaw, double& pitch, double& roll) noexcept {
 	}
 	_fusion.yaw_pitch_roll(yaw, pitch, roll);
 	return true;
+}
+
+bool Rokid::get_status(RokidStatus& status) noexcept
+{
+	std::lock_guard<std::mutex> lock(_mutex);
+	status = _status;
+	status.gyro_calibrated = _fusion.gyro_bias_valid();
+	status.stationary = _fusion.is_stationary();
+	// A stalled stream (glasses unplugged or asleep) reports no rate.
+	if (_rate_window_start != 0 && GetTickCount64() - _rate_window_start > 2000) {
+		status.sample_rate = 0.0;
+	}
+	return status.packets > 0;
 }
 
 bool Rokid::get_head_basis(double predict_seconds, RokidFusion::Vec3& right,

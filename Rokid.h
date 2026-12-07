@@ -20,6 +20,26 @@ struct RokidModel
 	int yaw_sign;
 };
 
+// Latest device state reported in the sensor stream (no commands needed).
+// Byte meanings verified on a Rokid Max 2 by pressing its buttons.
+struct RokidStatus
+{
+	bool valid = false;          // a combined (type 17) packet has arrived
+	int brightness = -1;         // display brightness 0-100 (set on the glasses)
+	int volume = -1;             // speaker volume 0-100 (set on the glasses)
+	int proximity_raw = -1;      // 0 = glasses worn (sensor covered), else not worn
+	int keys_raw = 0;            // packet byte 45 ("keys"; stays 0 on the Max 2)
+	int event_raw = 0;           // packet byte 58: changes with some button presses, not decoded
+	double sample_rate = 0.0;    // sensor packets per second
+	uint64_t packets = 0;
+	uint64_t timestamp_ns = 0;   // device clock of the latest sample
+	RokidFusion::Vec3 accel{};   // m/s^2, sensor axes
+	RokidFusion::Vec3 gyro{};    // rad/s, sensor axes (raw, bias not removed)
+	RokidFusion::Vec3 mag{};     // magnetometer, sensor axes
+	bool gyro_calibrated = false;
+	bool stationary = false;
+};
+
 class Rokid
 {
 	static const int ROKID_USB_BUFFER_LEN = 0x40;
@@ -33,6 +53,9 @@ class Rokid
 	RokidFusion _fusion;
 	bool _use_fusion = true;
 	uint64_t _packets = 0;
+	RokidStatus _status;
+	uint64_t _rate_window_start = 0;
+	uint64_t _rate_window_packets = 0;
 
 	std::mutex _mutex;
 	std::mutex _write_mutex;
@@ -94,6 +117,10 @@ public:
 	// Model / identity of the connected glasses, or nullptr if none.
 	const RokidModel* model() const noexcept { return _model; }
 	const std::wstring& serial() const noexcept { return _serial; }
+
+	// Latest brightness, volume, proximity, raw IMU values and fusion state.
+	// Returns false until the first sensor packet has arrived.
+	bool get_status(RokidStatus& status) noexcept;
 
 	// True if the friendly monitor name belongs to a supported Rokid model.
 	static bool is_rokid_monitor_name(const wchar_t* friendly_name) noexcept;

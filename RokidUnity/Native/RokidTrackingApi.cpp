@@ -151,23 +151,87 @@ ROKIDTRACKING_API void RokidTracking_Recenter(void)
     }
 }
 
-ROKIDTRACKING_API int RokidTracking_GetModelName(char* buffer, int bufferSize)
+namespace
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
+int copy_utf8(const std::wstring& text, char* buffer, int bufferSize)
+{
     if (buffer == nullptr || bufferSize <= 0) {
         return 0;
     }
     buffer[0] = '\0';
-    if (g_device == nullptr || g_device->model() == nullptr) {
+    if (text.empty()) {
         return 0;
     }
-    const std::wstring name = g_device->model()->name;
-    const int needed = WideCharToMultiByte(CP_UTF8, 0, name.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    const int needed = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
     if (needed <= 0 || needed > bufferSize) {
         return 0;
     }
-    WideCharToMultiByte(CP_UTF8, 0, name.c_str(), -1, buffer, bufferSize, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, buffer, bufferSize, nullptr, nullptr);
     return needed - 1;
+}
+
+void store3(const RokidFusion::Vec3& v, float* out) noexcept
+{
+    if (out != nullptr) {
+        out[0] = static_cast<float>(v.x);
+        out[1] = static_cast<float>(v.y);
+        out[2] = static_cast<float>(v.z);
+    }
+}
+}
+
+ROKIDTRACKING_API int RokidTracking_GetModelName(char* buffer, int bufferSize)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_device == nullptr || g_device->model() == nullptr) {
+        return copy_utf8(L"", buffer, bufferSize);
+    }
+    return copy_utf8(g_device->model()->name, buffer, bufferSize);
+}
+
+ROKIDTRACKING_API int RokidTracking_GetSerialNumber(char* buffer, int bufferSize)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_device == nullptr || g_device->model() == nullptr) {
+        return copy_utf8(L"", buffer, bufferSize);
+    }
+    return copy_utf8(g_device->serial(), buffer, bufferSize);
+}
+
+ROKIDTRACKING_API int RokidTracking_GetStatus(RokidTrackingStatus* status)
+{
+    if (status == nullptr) {
+        return 0;
+    }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    RokidStatus s;
+    const bool ok = g_device != nullptr && g_device->is_running() && g_device->get_status(s);
+    *status = {};
+    status->brightness = s.brightness;
+    status->volume = s.volume;
+    status->proximityRaw = s.proximity_raw;
+    status->worn = s.proximity_raw < 0 ? -1 : (s.proximity_raw == 0 ? 1 : 0);
+    status->keysRaw = s.keys_raw;
+    status->eventRaw = s.event_raw;
+    status->gyroCalibrated = s.gyro_calibrated ? 1 : 0;
+    status->stationary = s.stationary ? 1 : 0;
+    status->sampleRate = ok ? static_cast<float>(s.sample_rate) : 0.0f;
+    status->packets = s.packets;
+    status->timestampNs = s.timestamp_ns;
+    return ok ? 1 : 0;
+}
+
+ROKIDTRACKING_API int RokidTracking_GetRawImu(float* accel3, float* gyro3, float* mag3)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    RokidStatus s;
+    if (g_device == nullptr || !g_device->is_running() || !g_device->get_status(s)) {
+        return 0;
+    }
+    store3(s.accel, accel3);
+    store3(s.gyro, gyro3);
+    store3(s.mag, mag3);
+    return 1;
 }
 
 ROKIDTRACKING_API int RokidTracking_GetDisplayRect(int* xywh4)

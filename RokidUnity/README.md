@@ -51,9 +51,11 @@ You can also copy the whole `com.depthtether.rokid-tracking` folder into your pr
 
 | Component | Setting | Notes |
 |---|---|---|
-| Head Tracker | Prediction Ms | Default 20. Higher values hide more lag but overshoot on quick stops. DepthTether's `prediction_ms` uses the same idea. |
+| Head Tracker | Prediction Ms | Default 30. Higher values hide more lag but overshoot on quick stops. DepthTether's `prediction_ms` uses the same idea. |
 | Head Tracker | Recenter Key | Default **R**, with the legacy Input Manager. You can call `Recenter()` from your own input code. |
 | Head Tracker | Recenter On Start | Sets "straight ahead" to wherever you're looking when tracking starts. |
+| Head Tracker | Recenter When Put On | Recenters each time the glasses' proximity sensor sees them go on your face. |
+| Head Tracker | Glasses events | **On Put On**, **On Taken Off**, **On Brightness Changed**, **On Volume Changed** and **On Raw Button Event**: hook up your own handlers in the Inspector, e.g. pause the game when the glasses come off. |
 | Stereo Rig | Display Mode | **Auto** uses full SBS when the window is at least 3× wider than tall (3840×1080), otherwise mono. Set **Half Side By Side** if the glasses are in half SBS (1920×1080 stereo). It must match the mode set on the glasses. |
 | Stereo Rig | Focal Pixels | Sets the field of view. Use `focal_px` from `depthtether.ini` `[calibration]` if you ran DepthTether's scale calibration; the default 2360 is about 44° × 26°. When it's right, a 1 m object at 2 m looks 1 m wide in the room. |
 | Stereo Rig | IPD | Your eye spacing in metres. |
@@ -83,9 +85,34 @@ tracker.Recenter();                 // current heading becomes straight ahead
 bool ok = tracker.IsTracking;       // false while unplugged (it retries every 2 s)
 Quaternion q = tracker.HeadRotation;
 string model = tracker.ModelName;   // "Rokid Max 2"
+string serial = tracker.SerialNumber;
+
+// Glasses state, read from the sensor stream (API version 2)
+int brightness = tracker.Brightness;  // 0-100, as set with the glasses' buttons (-1 until data arrives)
+int volume = tracker.Volume;          // 0-100
+bool worn = tracker.IsWorn;           // proximity sensor: glasses on someone's face
+var status = tracker.Status;          // also sampleRate, gyroCalibrated, stationary, packets, raw bytes
+tracker.onTakenOff.AddListener(() => Time.timeScale = 0f);
+tracker.onPutOn.AddListener(() => Time.timeScale = 1f);
+tracker.onBrightnessChanged.AddListener(level => Debug.Log($"Brightness {level}%"));
+
+// Raw sensor values in the glasses' own axes (accel m/s^2, gyro rad/s, magnetometer)
+if (tracker.TryGetRawImu(out var accel, out var gyro, out var mag)) { /* ... */ }
 ```
 
-For lower-level access, `RokidTrackingNative` exposes the raw C functions: `GetHeadPose`, `GetYawPitchRoll`, `GetDisplayRect` and the others. `RokidTrackingApi.h` documents them. The DLL logs to `%TEMP%\RokidTracking.log`.
+Brightness and volume are **read-only**. The glasses report them in every sensor packet, but
+changing them takes Rokid's USB vendor commands. Those go to the glasses' vendor interface (MI_03),
+which has no Windows driver by default, and Windows' HID driver cannot send them. Switching 2D/3D
+and refresh rate works the same way. Supporting those would mean installing the generic WinUSB
+driver on MI_03 (for example with Zadig, as administrator); after that, the DLL and Chrome's
+WebUSB could send the commands. The command format is documented only for older Rokid models, so
+it would need testing on the Max 2.
+
+On Taken Off / On Put On come from the proximity sensor: byte 46 of the sensor packet is 0 while
+the glasses are worn. Some buttons also change byte 58, reported raw as **On Raw Button Event**;
+which button sends which value hasn't been mapped yet.
+
+For lower-level access, `RokidTrackingNative` exposes the raw C functions: `GetHeadPose`, `GetYawPitchRoll`, `GetDisplayRect`, `GetStatus`, `GetRawImu`, `GetSerialNumber` and the others. `RokidTrackingApi.h` documents them. The DLL logs to `%TEMP%\RokidTracking.log`.
 
 ## Limits
 

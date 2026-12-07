@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace DepthTether.Rokid
 {
@@ -14,7 +15,7 @@ namespace DepthTether.Rokid
     public class RokidHeadTracker : MonoBehaviour
     {
         [Tooltip("Look-ahead in milliseconds to hide sensor and display latency. 15-30 ms is typical; 0 disables.")]
-        [Range(0f, 100f)] public float predictionMs = 20f;
+        [Range(0f, 100f)] public float predictionMs = 30f;
 
         [Tooltip("Start the sensor stream automatically in OnEnable.")]
         public bool autoStart = true;
@@ -28,6 +29,38 @@ namespace DepthTether.Rokid
         [Tooltip("Apply rotation in local space (relative to the parent) instead of world space.")]
         public bool useLocalRotation = true;
 
+        [Tooltip("Recenter automatically whenever the glasses are put on (proximity sensor).")]
+        public bool recenterWhenPutOn = false;
+
+        [Serializable] public class IntEvent : UnityEvent<int> { }
+
+        [Header("Glasses events")]
+        [Tooltip("The glasses were put on (proximity sensor covered).")]
+        public UnityEvent onPutOn = new UnityEvent();
+        [Tooltip("The glasses were taken off.")]
+        public UnityEvent onTakenOff = new UnityEvent();
+        [Tooltip("Brightness changed with the glasses' buttons (0-100).")]
+        public IntEvent onBrightnessChanged = new IntEvent();
+        [Tooltip("Volume changed with the glasses' buttons (0-100).")]
+        public IntEvent onVolumeChanged = new IntEvent();
+        [Tooltip("The undecoded button/event byte changed (raw value). Useful for experimenting with the glasses' buttons.")]
+        public IntEvent onRawButtonEvent = new IntEvent();
+
+        /// <summary>Latest device state (brightness, volume, worn, sample rate...).</summary>
+        public RokidTrackingStatus Status => _status;
+
+        /// <summary>Display brightness 0-100 as set on the glasses, or -1 before data arrives.</summary>
+        public int Brightness => _hasStatus ? _status.brightness : -1;
+
+        /// <summary>Speaker volume 0-100 as set on the glasses, or -1 before data arrives.</summary>
+        public int Volume => _hasStatus ? _status.volume : -1;
+
+        /// <summary>True while the glasses are on someone's face.</summary>
+        public bool IsWorn => _hasStatus && _status.worn == 1;
+
+        /// <summary>USB serial number of the glasses.</summary>
+        public string SerialNumber { get; private set; } = "";
+
         /// <summary>True when the glasses are streaming and the last pose was valid.</summary>
         public bool IsTracking { get; private set; }
 
@@ -37,6 +70,8 @@ namespace DepthTether.Rokid
         /// <summary>Last applied head rotation.</summary>
         public Quaternion HeadRotation { get; private set; } = Quaternion.identity;
 
+        RokidTrackingStatus _status;
+        bool _hasStatus;
         readonly float[] _forward = new float[3];
         readonly float[] _up = new float[3];
         bool _started;
@@ -78,6 +113,10 @@ namespace DepthTether.Rokid
                 var sb = new StringBuilder(64);
                 RokidTrackingNative.RokidTracking_GetModelName(sb, sb.Capacity);
                 ModelName = sb.ToString();
+                sb.Clear();
+                RokidTrackingNative.RokidTracking_GetSerialNumber(sb, sb.Capacity);
+                SerialNumber = sb.ToString();
+                _hasStatus = false;
                 Debug.Log($"[Rokid] Tracking started: {ModelName}");
                 return true;
             }
@@ -115,10 +154,48 @@ namespace DepthTether.Rokid
             if (autoStart && !_started && !_dllMissing && Time.unscaledTime >= _nextRetry)
                 StartTracking();
 
+            if (_started) PollStatus();
+
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (recenterKey != KeyCode.None && Input.GetKeyDown(recenterKey))
                 Recenter();
 #endif
+        }
+
+        void PollStatus()
+        {
+            if (RokidTrackingNative.RokidTracking_GetStatus(out var s) == 0) return;
+            var previous = _status;
+            bool first = !_hasStatus;
+            _status = s;
+            _hasStatus = true;
+            if (first) return; // report changes only, not the initial values
+
+            if (s.worn != previous.worn)
+            {
+                if (s.worn == 1)
+                {
+                    if (recenterWhenPutOn) _pendingRecenter = true;
+                    onPutOn.Invoke();
+                }
+                else if (s.worn == 0) onTakenOff.Invoke();
+            }
+            if (s.brightness != previous.brightness) onBrightnessChanged.Invoke(s.brightness);
+            if (s.volume != previous.volume) onVolumeChanged.Invoke(s.volume);
+            if (s.eventRaw != previous.eventRaw) onRawButtonEvent.Invoke(s.eventRaw);
+        }
+
+        /// <summary>Latest raw accelerometer (m/s^2), gyro (rad/s) and magnetometer, in the glasses' sensor axes.</summary>
+        public bool TryGetRawImu(out Vector3 accel, out Vector3 gyro, out Vector3 mag)
+        {
+            accel = gyro = mag = Vector3.zero;
+            if (!_started) return false;
+            var a = new float[3]; var g = new float[3]; var m = new float[3];
+            if (RokidTrackingNative.RokidTracking_GetRawImu(a, g, m) == 0) return false;
+            accel = new Vector3(a[0], a[1], a[2]);
+            gyro = new Vector3(g[0], g[1], g[2]);
+            mag = new Vector3(m[0], m[1], m[2]);
+            return true;
         }
 
         void OnBeforeRender()
