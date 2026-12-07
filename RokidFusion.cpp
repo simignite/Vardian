@@ -22,6 +22,8 @@ constexpr double kBiasBlend = 0.25;
 // Ignore implausible time steps (reconnects, dropped packets).
 constexpr double kMaxStepSeconds = 0.1;
 constexpr double kNsPerSecond = 1e9;
+// Time constant of the yaw/pitch rate low-pass used for prediction.
+constexpr double kRateFilterSeconds = 0.015;
 
 double dot(const Vec3& a, const Vec3& b) noexcept { return a.x * b.x + a.y * b.y + a.z * b.z; }
 Vec3 cross(const Vec3& a, const Vec3& b) noexcept
@@ -75,6 +77,9 @@ void RokidFusion::reset() noexcept
     stationary_ = false;
     yaw_reference_ = 0.0;
     pending_ = {};
+    have_last_angles_ = false;
+    yaw_rate_ = 0.0;
+    pitch_rate_ = 0.0;
     // The gyro bias is a property of the sensor, so a known estimate is kept
     // across resets (e.g. a display change re-initialising the device).
 }
@@ -202,6 +207,22 @@ bool RokidFusion::update(const Vec3& accel, const Vec3& gyro, uint64_t timestamp
         q_.z + 0.5 * dq.z * dt,
     });
 
+    // --- Absolute yaw/pitch rates (for latency prediction) ---------------
+    double yaw = 0.0, pitch = 0.0, roll = 0.0;
+    yaw_pitch_roll(yaw, pitch, roll);
+    if (have_last_angles_) {
+        constexpr double kPi = 3.14159265358979323846;
+        double dyaw = yaw - last_yaw_;
+        if (dyaw > kPi) dyaw -= 2.0 * kPi;
+        if (dyaw < -kPi) dyaw += 2.0 * kPi;
+        const double alpha = 1.0 - std::exp(-dt / kRateFilterSeconds);
+        yaw_rate_ += alpha * (dyaw / dt - yaw_rate_);
+        pitch_rate_ += alpha * ((pitch - last_pitch_) / dt - pitch_rate_);
+    }
+    last_yaw_ = yaw;
+    last_pitch_ = pitch;
+    have_last_angles_ = true;
+
     return true;
 }
 
@@ -230,6 +251,7 @@ void RokidFusion::recenter() noexcept
     const Vec3 forward = cross(rotate(q_, { 0.0, head_up_sign_, 0.0 }), right);
     yaw_reference_ = std::atan2(forward.y, forward.x);
     pending_ = {};
+    have_last_angles_ = false; // yaw jumps with the new reference
 }
 
 RokidFusion::ViewDelta RokidFusion::take_view_delta() noexcept

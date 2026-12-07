@@ -39,6 +39,9 @@
     <ClInclude Include="RokidFusion.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
+    <ClInclude Include="SpatialCalibration.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
     <ClInclude Include="Vardian.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
@@ -102,6 +105,9 @@
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="RokidFusion.cpp">
+      <Filter>Quelldateien</Filter>
+    </ClCompile>
+    <ClCompile Include="SpatialCalibration.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="Vardian.cpp">

@@ -15,6 +15,9 @@ struct RokidModel
 	uint16_t pid;
 	const wchar_t* name;          // USB product name, for logging
 	const wchar_t* monitor_name;  // EDID friendly name Windows reports
+	// +1 if a head turn to the right gives the same gyro Y sign as on the
+	// original Rokid Max; -1 if the IMU is mounted mirrored (Max 2).
+	int yaw_sign;
 };
 
 class Rokid
@@ -69,13 +72,16 @@ public:
 	bool use_fusion() const noexcept { return _use_fusion; }
 
 	// Angular movement since the previous call, in rad * ns:
-	// x = pitch, y = yaw, z = roll.
+	// x = pitch, y = yaw, z = roll. Yaw is normalised to the original Rokid
+	// Max direction using the model's yaw_sign.
 	void get_gyro_angles_since_last_call(double& x, double& y, double& z) noexcept;
 
 	// Absolute 3DoF pose in radians (yaw relative to the last recenter).
 	// Returns false until the fusion has initialised.
 	bool get_orientation(double& yaw, double& pitch, double& roll) noexcept;
 	bool get_orientation_quat(RokidFusion::Quat& q) noexcept;
+	// Orientation extrapolated ahead by the given time, to hide latency.
+	bool get_orientation_predicted(double seconds, double& yaw, double& pitch, double& roll) noexcept;
 
 	// Recenters the absolute yaw and discards pending movement.
 	void recenter() noexcept;

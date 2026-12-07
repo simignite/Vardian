@@ -11,6 +11,9 @@ struct ViewportTrackingSettings
     double smoothing = 0.15;
     double dead_zone = 12.0;
     bool lock_vertical = false;
+    // Flips left/right head movement (manual override on top of the
+    // per-model default in the Rokid driver).
+    bool invert_horizontal = false;
 
     void sanitize() noexcept;
 };
@@ -39,14 +42,24 @@ public:
     RECT update(double gyro_x, double gyro_y, double dt_seconds,
         const RECT& viewport, const RECT& desktop_bounds) noexcept;
 
+    // Room-calibrated mode: the head direction maps to an absolute desktop
+    // position (left/top of the viewport). Smoothing still applies. The
+    // viewport may move up to its own size past the desktop edges; the
+    // caller shows that area as black, so the desktop stays put in the room.
+    RECT update_absolute(double target_x, double target_y, double dt_seconds,
+        const RECT& viewport, const RECT& desktop_bounds) noexcept;
+
     const ViewportTrackingDebugSnapshot& debug_snapshot() const noexcept;
 
 private:
     static double apply_dead_zone(double value, double dead_zone) noexcept;
     static double time_adjusted_alpha(double nominal_alpha, double dt_seconds) noexcept;
     static double clamp_coordinate(double value, double minimum, double maximum) noexcept;
+    RECT make_result(const RECT& viewport, const RECT& desktop_bounds,
+        LONG margin_x = 0, LONG margin_y = 0) const noexcept;
 
-    void clamp_state(const RECT& viewport, const RECT& desktop_bounds) noexcept;
+    void clamp_state(const RECT& viewport, const RECT& desktop_bounds,
+        double margin_x = 0.0, double margin_y = 0.0) noexcept;
 
     ViewportTrackingSettings settings_{};
     ViewportTrackingDebugSnapshot debug_{};

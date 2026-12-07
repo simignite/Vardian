@@ -205,6 +205,7 @@
     <ClInclude Include="Resource.h" />
     <ClInclude Include="Rokid.h" />
     <ClInclude Include="RokidFusion.h" />
+    <ClInclude Include="SpatialCalibration.h" />
     <ClInclude Include="targetver.h" />
     <ClInclude Include="Vardian.h" />
     <ClInclude Include="ViewportTracking.h" />
@@ -244,6 +245,7 @@
     <ClCompile Include="helpers.cpp" />
     <ClCompile Include="Rokid.cpp" />
     <ClCompile Include="RokidFusion.cpp" />
+    <ClCompile Include="SpatialCalibration.cpp" />
     <ClCompile Include="Vardian.cpp" />
     <ClCompile Include="ViewportTracking.cpp" />
   </ItemGroup>

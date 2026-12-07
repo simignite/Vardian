@@ -24,8 +24,9 @@ constexpr uint8_t ROKID_SENSOR_ACCEL = 1;
 constexpr uint8_t ROKID_SENSOR_GYRO = 2;
 
 const RokidModel kRokidModels[] = {
-	{ 0x162F, L"Rokid Max",   L"Rokid Max" },
-	{ 0x2002, L"Rokid Max 2", L"Rokid Max 2" },
+	{ 0x162F, L"Rokid Max",   L"Rokid Max",   +1 },
+	// Max 2: left/right confirmed reversed relative to the original Max.
+	{ 0x2002, L"Rokid Max 2", L"Rokid Max 2", -1 },
 };
 
 const RokidModel* find_model(uint16_t pid) noexcept
@@ -450,6 +451,10 @@ void Rokid::get_gyro_angles_since_last_call(double& x, double& y, double& z) noe
 	cummulated_gyro_x = 0;
 	cummulated_gyro_y = 0;
 	cummulated_gyro_z = 0;
+
+	if (_model != nullptr) {
+		y *= static_cast<double>(_model->yaw_sign);
+	}
 }
 
 bool Rokid::get_orientation(double& yaw, double& pitch, double& roll) noexcept {
@@ -458,6 +463,19 @@ bool Rokid::get_orientation(double& yaw, double& pitch, double& roll) noexcept {
 		return false;
 	}
 	_fusion.yaw_pitch_roll(yaw, pitch, roll);
+	return true;
+}
+
+bool Rokid::get_orientation_predicted(double seconds, double& yaw, double& pitch, double& roll) noexcept {
+	std::lock_guard<std::mutex> lock(_mutex);
+	if (!_fusion.initialized()) {
+		return false;
+	}
+	_fusion.yaw_pitch_roll(yaw, pitch, roll);
+	double yaw_rate = 0.0, pitch_rate = 0.0;
+	_fusion.angular_rates(yaw_rate, pitch_rate);
+	yaw += yaw_rate * seconds;
+	pitch += pitch_rate * seconds;
 	return true;
 }
 

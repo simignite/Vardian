@@ -12,8 +12,11 @@ region of a larger Windows virtual desktop and moves that region using the glass
   IMU interfaces.
 - 3DoF sensor fusion (accelerometer + gyroscope, Mahony filter) with automatic gyro bias
   calibration while the head is still, so turning your head stays horizontal even when it is tilted.
-- Side-by-side output: when the glasses run in 3D mode (3840×1080), the same viewport is drawn
-  for both eyes.
+- Supports the three modes the glasses request over DisplayPort: 2D (1920×1080), half SBS
+  (1920×1080) and full SBS (3840×1080). The same viewport is shown to both eyes.
+- Room calibration: look at a spot in the room for the left edge of the desktop and one for the
+  right edge, and the desktop stays anchored to your physical space. World-locked mode moves the
+  desktop at the glasses' measured optical scale, so it does not slip against the room.
 - Preserves text clarity with pixel-to-pixel `BitBlt` capture—no desktop scaling.
 - Displays a native 1920×1080 region of a larger desktop, such as 3840×2160.
 - Provides smooth, frame-time-aware horizontal and vertical viewport tracking.
@@ -90,6 +93,7 @@ Open **Tracking settings...** from the tray icon. Numeric changes take effect af
 | Smoothing | `0.15` | `0.01`–`1.0` | Lower values are smoother; higher values respond faster. |
 | Dead zone | `12.0` | `0.0`–`10000.0` | Ignores small mapped movement, in viewport pixels per second. |
 | Lock vertical movement | `false` | Boolean | Keeps the viewport's vertical position fixed. |
+| Invert left/right | `false` | Boolean | Flips left/right movement in uncalibrated mode, on top of the per-model default. |
 
 The smoothing value describes the nominal response at 60 Hz. Vardian adjusts the effective filter
 coefficient using the measured frame time, so behavior remains similar if the update interval
@@ -102,7 +106,21 @@ The `[device]` section of `vardian.ini` is edited by hand:
 | Setting | Default | Description |
 | --- | ---: | --- |
 | `fusion` | `true` | `true` uses 3DoF fusion: yaw is measured about the world's vertical axis and pitch about the horizon, with gyro bias removed. `false` restores the original raw gyro integration. |
-| `sbs` | `auto` | `auto` mirrors the viewport into both eyes when the Rokid display is at least 3:1 (3840×1080). `on` and `off` force it. |
+| `sbs` | `auto` | Output mode: `auto`, `2d`, `half` or `full`. Also selectable from the tray menu under **Display mode**. |
+| `source` | `all` | Display the viewport moves over: `all` (every display except the glasses) or one display's device path. Choose it from the tray menu under **Source display**. |
+| `prediction_ms` | `30` | Room mode only: how far ahead (0–100 ms) head motion is extrapolated to hide capture and display latency. Raise it if the desktop still trails behind quick head turns; lower it if it overshoots when you stop. |
+
+### Display modes
+
+| Mode | Resolution | What Vardian draws |
+| --- | --- | --- |
+| 2D | 1920×1080 | The 1920×1080 viewport, pixel for pixel. |
+| Half SBS | 1920×1080 | The viewport squeezed to 960 px wide into each half; the glasses stretch each half back to full width, so text is softer horizontally. |
+| Full SBS | 3840×1080 | The 1920×1080 viewport, pixel for pixel, into both halves. |
+
+2D and half SBS have the same resolution, so Windows cannot tell them apart. `auto` picks full SBS
+for 3840×1080 and 2D for 1920×1080; choose **Half SBS** in the tray menu if the glasses are in that
+mode (each eye then shows a doubled, squeezed image in 2D mode).
 
 The fusion calibrates the gyro bias after the glasses have been still for about a second. Keep
 your head still briefly after starting Vardian for the least drift.
@@ -118,14 +136,82 @@ vertical_sensitivity=0.4
 smoothing=0.15
 dead_zone=12.0
 lock_vertical=false
+invert_horizontal=false
 
 [device]
 fusion=true
 sbs=auto
 ```
 
+After a room calibration, a `[calibration]` section holds `calibrated`, `span_deg`,
+`pitch_center_deg`, `mode` (`world` or `fit`), `focal_px` (optical scale in pixels per radian) and
+`scale_measured`.
+
 Missing, malformed, non-finite, or out-of-range numeric values are replaced or clamped to safe
 values. A damaged configuration file must not prevent the application from starting.
+
+## Room calibration
+
+Room calibration ties the desktop to your physical surroundings, using the see-through view of
+the glasses:
+
+1. Choose **Calibrate to room...** from the tray menu, press **Calibrate room** in the tracking
+   settings, or press the calibration shortcut (`Ctrl+Alt+C`; if another app owns it, Vardian
+   uses `Ctrl+Alt+K` or `Ctrl+Alt+Shift+C` and shows the one in use in the tray menu).
+2. The glasses show a green cross over a see-through background. Turn your head until the cross
+   is on the spot that should be the **left** edge of your desktop and press `Space` (or
+   `Enter`).
+3. Turn to the spot for the **right** edge and press `Space` again. `Esc` cancels.
+4. **Scale**: put the cross on a small, distinct object and press `Space`.
+5. Keep watching that object, turn your head to the left until it sits in the circle on the right,
+   and press `Space`. This measures how many display pixels one degree of head turn is on your
+   glasses. `Esc` in steps 4–5 skips the measurement and keeps the previous scale.
+
+The direction comes from the calibration itself, so it is always correct regardless of how the
+glasses' sensor is mounted.
+
+### Source display and a larger virtual display
+
+By default the viewport moves over all displays except the glasses. **Source display** in the
+tray menu restricts it to one display, for example a virtual display made just for the glasses.
+
+Vardian cannot create a virtual display itself: that needs a signed Windows display driver
+installed with administrator rights. Install an indirect display driver (for example
+[IddSampleDriver](https://github.com/roshkins/IddSampleDriver) or a similar virtual display
+driver), set its resolution in that driver's configuration and in Windows **Display settings**,
+then pick it under **Source display**. Vardian reads the size from Windows, so no size needs to be
+entered in Vardian.
+
+In room mode, turning past the edge of the source shows black instead of holding the edge in
+view, so the desktop stays fixed in the room.
+
+### Room modes
+
+Choose under **Room mode** in the tray menu:
+
+| Mode | Behaviour |
+| --- | --- |
+| World-locked (default) | The desktop moves at the optical scale of the glasses (about 43 px per degree on the Rokid Max 2), so it stays fixed in the room and does not slip. It is centred between your two spots; how far you can turn before reaching its edges depends on the desktop's size in pixels. |
+| Fit desktop between the two spots | Looking at the left spot shows the left edge and the right spot the right edge. Unless the desktop is wide enough, content moves slower than the room and appears dragged along with your head. |
+
+Both cannot be true at once: a desktop only has so many pixels. For example, a 2560 px desktop
+viewed through a 1920 px viewport leaves 640 px of travel, which is only about ±7.5° of head turn
+when world-locked. To place the edges 49° apart *and* keep the desktop world-locked, the desktop
+would need to be about 1920 + 49 × 43 ≈ 4000 px wide (add a monitor, an HDMI dummy plug or a
+virtual display). The result screen after calibration shows these numbers for your setup.
+
+Slipping during quick head turns can also come from latency (screen capture plus display). Room
+mode extrapolates head motion by `prediction_ms` and only smooths while the head is still, to keep
+this small.
+
+The glasses have no compass, so the heading is only known relative to where they started. The
+calibrated width and vertical centre are saved in `vardian.ini`; after a restart Vardian centres
+the desktop on wherever you are looking when tracking starts. While calibrated, **Recenter**
+(`Ctrl+Alt+R`) makes the current head direction the centre of the desktop, which also corrects
+slow drift. **Clear room calibration** in the tray menu returns to the relative tracking mode.
+
+The horizontal/vertical sensitivity and dead zone apply only to uncalibrated (relative) tracking;
+smoothing and **Lock vertical movement** apply to both.
 
 ## Recenter
 

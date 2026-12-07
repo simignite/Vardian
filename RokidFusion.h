@@ -45,6 +45,14 @@ public:
     // Absolute yaw/pitch/roll in radians, relative to the last recenter.
     void yaw_pitch_roll(double& yaw, double& pitch, double& roll) const noexcept;
 
+    // Rate of change of yaw and pitch from yaw_pitch_roll(), rad/s,
+    // low-pass filtered (~15 ms). Used for latency prediction.
+    void angular_rates(double& yaw_rate, double& pitch_rate) const noexcept
+    {
+        yaw_rate = yaw_rate_;
+        pitch_rate = pitch_rate_;
+    }
+
     // Makes the current heading the zero yaw for yaw_pitch_roll().
     void recenter() noexcept;
 
@@ -78,4 +86,11 @@ private:
 
     double yaw_reference_ = 0.0;
     ViewDelta pending_{};
+
+    // Absolute yaw/pitch rate estimation.
+    bool have_last_angles_ = false;
+    double last_yaw_ = 0.0;
+    double last_pitch_ = 0.0;
+    double yaw_rate_ = 0.0;
+    double pitch_rate_ = 0.0;
 };
