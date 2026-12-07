@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rokid WebHID head tracking</title>
+<title>DepthTether: Rokid WebHID head tracking</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icon-64.png">
+<link rel="apple-touch-icon" href="icon-256.png">
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: #000; color: #e8e8e8; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
@@ -12,7 +15,9 @@
     position: fixed; top: 12px; left: 12px; width: 330px; padding: 14px 16px;
     background: rgba(24, 26, 30, 0.92); border: 1px solid #333; border-radius: 10px;
   }
-  #panel h1 { font-size: 15px; margin: 0 0 8px; }
+  #panel h1 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #panel h1 img { border-radius: 6px; }
+  #panel h1 span { font-weight: 400; color: #9ab; font-size: 12.5px; }
   #panel p { margin: 6px 0; color: #aaa; font-size: 12.5px; }
   .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
   .row label { flex: 0 0 110px; color: #bbb; }
@@ -37,7 +42,7 @@
 </head>
 <body>
 <div id="panel">
-  <h1>Rokid head tracking (WebHID)</h1>
+  <h1><img src="icon-64.png" alt="" width="28" height="28">DepthTether <span>Rokid head tracking (WebHID)</span></h1>
   <p>Chrome reads the glasses' motion sensor directly. The scene is rendered side by side and stays fixed in the room as you turn your head.</p>
   <div class="buttons">
     <button id="connect" class="primary">Connect glasses</button>

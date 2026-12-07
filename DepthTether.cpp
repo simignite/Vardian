@@ -409,6 +409,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 //
 //  ZWECK: Registriert die Fensterklasse.
 //
+// Loads the app icon at the exact size Windows wants (small: tray, title
+// bar; large: Alt+Tab), so the hand-tuned 16/20/24 px images are used
+// instead of a scaled-down 32 px one.
+HICON LoadAppIcon(HINSTANCE instance, bool small_icon) noexcept
+{
+    const int cx = GetSystemMetrics(small_icon ? SM_CXSMICON : SM_CXICON);
+    const int cy = GetSystemMetrics(small_icon ? SM_CYSMICON : SM_CYICON);
+    return static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(IDI_DEPTHTETHER),
+        IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR | LR_SHARED));
+}
+
 ATOM MyRegisterClass(HINSTANCE hInstance) noexcept
 {
     WNDCLASSEXW wcex{};
@@ -420,12 +431,12 @@ ATOM MyRegisterClass(HINSTANCE hInstance) noexcept
     wcex.cbClsExtra     = 0;
     wcex.cbWndExtra     = 0;
     wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_DEPTHTETHER));
+    wcex.hIcon          = LoadAppIcon(hInstance, false);
     wcex.hCursor        = LoadCursor(nullptr, IDC_NO);
     wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
     wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_DEPTHTETHER);
     wcex.lpszClassName  = szWindowClass;
-    wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
+    wcex.hIconSm        = LoadAppIcon(hInstance, true);
 
     return RegisterClassExW(&wcex);
 }
@@ -1395,7 +1406,8 @@ void ShowTrackingSettingsWindow(HWND owner)
         window_class.cbSize = sizeof(window_class);
         window_class.lpfnWndProc = TrackingSettingsWndProc;
         window_class.hInstance = hInst;
-        window_class.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_DEPTHTETHER));
+        window_class.hIcon = LoadAppIcon(hInst, false);
+        window_class.hIconSm = LoadAppIcon(hInst, true);
         window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
         window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
         window_class.lpszClassName = TRACKING_SETTINGS_WINDOW_CLASS;
@@ -2133,7 +2145,7 @@ void AddTaskbarIcon(HWND hWnd) noexcept
     nid.uID = IDI_MYICON;
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_MYMESSAGE;
-    nid.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_DEPTHTETHER));
+    nid.hIcon = LoadAppIcon(hInst, true);
     wcscpy_s(nid.szTip, L"Right mouse click for menu.");
 
     // Add the icon

@@ -2,6 +2,7 @@
 layout: default
 ---
 
+<p align="center"><img src="logo.png" alt="DepthTether logo" width="240"></p>
 
 # DepthTether for Rokid glasses
 

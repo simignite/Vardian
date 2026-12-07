@@ -1,4 +1,4 @@
-# Rokid head tracking for Unity (Windows)
+# <img src="../images/DepthTetherIcon64.png" alt="" width="32" height="32"> Rokid head tracking for Unity (Windows)
 
 This folder turns the Rokid Max / Max 2 into a 3DoF head-tracked stereo display for your own Unity app. Your app draws a side-by-side stereo scene whose cameras follow your head. That keeps virtual objects fixed in the room, instead of the DepthTether desktop app scrolling the whole Windows desktop.
 

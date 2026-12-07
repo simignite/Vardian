@@ -1,3 +1,5 @@
+<p align="center"><img src="images/DepthTetherLogo.png" alt="DepthTether logo" width="240"></p>
+
 # DepthTether
 
 **DepthTether for Rokid glasses** anchors what you see in Rokid Max and Max 2 glasses to the room

@@ -1,4 +1,4 @@
-# Rokid head tracking in Chrome (WebHID + three.js)
+# <img src="icon-64.png" alt="" width="32" height="32"> Rokid head tracking in Chrome (WebHID + three.js)
 
 This sample webpage reads the Rokid Max / Max 2 motion sensor directly in Chrome or Edge using **WebHID**. It renders a side-by-side stereo scene that stays fixed in the room as you turn your head. Nothing needs to be installed: no desktop app, no DLL and no driver.
 
