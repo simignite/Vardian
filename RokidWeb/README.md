@@ -1,10 +1,10 @@
 # Rokid head tracking in Chrome (WebHID + three.js)
 
-This sample webpage reads the Rokid Max / Max 2 motion sensor directly in Chrome or Edge using **WebHID**. It renders a side-by-side stereo scene that stays fixed in the room as you turn your head. Nothing needs to be installed: no Vardian, no DLL and no driver.
+This sample webpage reads the Rokid Max / Max 2 motion sensor directly in Chrome or Edge using **WebHID**. It renders a side-by-side stereo scene that stays fixed in the room as you turn your head. Nothing needs to be installed: no desktop app, no DLL and no driver.
 
 | File | What it is |
 |---|---|
-| `rokid-webhid.js` | Reusable module with no dependencies. It finds and opens the glasses, parses sensor packets, and runs the same sensor fusion as Vardian: Mahony filter, gyro bias calibration while still, and gravity-referenced pitch and roll. It returns the head orientation in three.js axes. |
+| `rokid-webhid.js` | Reusable module with no dependencies. It finds and opens the glasses, parses sensor packets, and runs the same sensor fusion as DepthTether: Mahony filter, gyro bias calibration while still, and gravity-referenced pitch and roll. It returns the head orientation in three.js axes. |
 | `main.js` | The demo: a three.js stereo rig, display modes, fullscreen on the glasses, and a WebXR fallback. |
 | `index.html` | Page and settings panel. |
 
@@ -45,7 +45,7 @@ The page loads three.js from the jsDelivr CDN through the import map in `index.h
 - **Display mode:** Auto picks full SBS when the window is at least 3× wider than tall, otherwise 2D. Choose **Half SBS** when the glasses are in half SBS (1920×1080 stereo). Each eye is then rendered squeezed horizontally, and the glasses stretch it back.
 - **Prediction:** how far ahead (ms) the head pose is extrapolated to hide display lag. Raise it if objects trail your head; lower it if they overshoot when you stop.
 - **Low latency** (on by default): uses a "desynchronized" canvas, so in fullscreen Chrome can show frames without waiting for its compositor. This saves about one frame (~16 ms at 60 Hz). Untick it if you see horizontal tearing. The page reloads when you change it.
-- **Focal length (px):** sets the field of view. The default 2360 is about 44° wide per eye. If you ran Vardian's scale calibration, use `focal_px` from `vardian.ini`. When it's right, the "1 m wide panel, 2 m away" matches a real 1 m object 2 m away.
+- **Focal length (px):** sets the field of view. The default 2360 is about 44° wide per eye. If you ran DepthTether's scale calibration, use `focal_px` from `depthtether.ini`. When it's right, the "1 m wide panel, 2 m away" matches a real 1 m object 2 m away.
 - **IPD:** your eye spacing.
 
 Settings are saved in the browser's localStorage.
@@ -83,7 +83,7 @@ To supplement an existing WebXR app, keep your XR code for real headsets and, wh
 - **Chrome or Edge only.** Firefox and Safari have no WebHID.
 - **Rotation only (3DoF).** Leaning or walking doesn't move the view. Keep content at least 1 m away.
 - **Yaw drifts slowly**, because the magnetometer isn't used. Press R when "ahead" has wandered.
-- Vardian and the page can read the glasses at the same time. Quit Vardian anyway, or set its source display to exclude the glasses, so it isn't scrolling the desktop under the fullscreen page.
+- The DepthTether desktop app and the page can read the glasses at the same time. Quit the app anyway, or set its source display to exclude the glasses, so it isn't scrolling the desktop under the fullscreen page.
 - If **Connect glasses** lists nothing, check that the USB data cable is plugged in. Only the sensor interface (vendor usage page 0xFF00) is offered.
 - **Reducing delay:**
   1. Keep the page fullscreen on the glasses, with Low latency on.

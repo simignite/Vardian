@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Vardian.Rokid
+namespace DepthTether.Rokid
 {
     /// <summary>
     /// Raw bindings to RokidTracking.dll (Plugins/x86_64). Prefer <see cref="RokidHeadTracker"/>.

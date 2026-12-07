@@ -1,8 +1,8 @@
 {
-    "name": "Vardian.RokidTracking",
-    "rootNamespace": "Vardian.Rokid",
-    "references": [],
-    "includePlatforms": [],
+    "name": "DepthTether.RokidTracking.Editor",
+    "rootNamespace": "DepthTether.Rokid.Editor",
+    "references": [ "DepthTether.RokidTracking" ],
+    "includePlatforms": [ "Editor" ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,

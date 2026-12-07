@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Vardian.Rokid
+namespace DepthTether.Rokid
 {
     /// <summary>
     /// In a Windows player build, moves the game window onto the Rokid glasses'

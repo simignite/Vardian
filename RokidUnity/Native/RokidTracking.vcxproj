@@ -52,8 +52,8 @@
     </Link>
     <PostBuildEvent>
       <Message>Copy RokidTracking.dll into the Unity package</Message>
-      <Command>if not exist "$(ProjectDir)..\com.vardian.rokid-tracking\Plugins\x86_64" mkdir "$(ProjectDir)..\com.vardian.rokid-tracking\Plugins\x86_64"
-copy /Y "$(TargetPath)" "$(ProjectDir)..\com.vardian.rokid-tracking\Plugins\x86_64\" &gt;nul || echo warning: could not copy RokidTracking.dll - close Unity and build again.
+      <Command>if not exist "$(ProjectDir)..\com.depthtether.rokid-tracking\Plugins\x86_64" mkdir "$(ProjectDir)..\com.depthtether.rokid-tracking\Plugins\x86_64"
+copy /Y "$(TargetPath)" "$(ProjectDir)..\com.depthtether.rokid-tracking\Plugins\x86_64\" &gt;nul || echo warning: could not copy RokidTracking.dll - close Unity and build again.
 exit /b 0</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>

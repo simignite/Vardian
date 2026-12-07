@@ -42,7 +42,7 @@
     <ClInclude Include="SpatialCalibration.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="Vardian.h">
+    <ClInclude Include="DepthTether.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
     <ClInclude Include="easylogging++.h">
@@ -53,7 +53,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="Vardian.rc">
+    <ResourceCompile Include="DepthTether.rc">
       <Filter>Ressourcendateien</Filter>
     </ResourceCompile>
   </ItemGroup>
@@ -61,7 +61,7 @@
     <Image Include="small.ico">
       <Filter>Ressourcendateien</Filter>
     </Image>
-    <Image Include="Vardian.ico">
+    <Image Include="DepthTether.ico">
       <Filter>Ressourcendateien</Filter>
     </Image>
     <Image Include="icon1.ico">
@@ -92,7 +92,7 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="ClassDiagram.cd" />
-    <None Include="vardian.ini" />
+    <None Include="depthtether.ini" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="LICENSE.txt" />
@@ -110,7 +110,7 @@
     <ClCompile Include="SpatialCalibration.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="Vardian.cpp">
+    <ClCompile Include="DepthTether.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="easylogging++.cc">

@@ -1,10 +1,24 @@
-# Vardian
+# DepthTether
 
-Vardian is a Windows desktop viewport for **Rokid Max** and **Rokid Max 2** glasses. It displays a native-resolution
+**DepthTether for Rokid glasses** anchors what you see in Rokid Max and Max 2 glasses to the room
+around you, using the glasses' 3DoF motion sensor. It is based on
+[Vardian](https://github.com/github-nico-code/Vardian) by github-nico-code (see [Credits](#credits)).
+
+This repository has three parts:
+
+| Part | What it is |
+| --- | --- |
+| Desktop app (this page) | A Windows tray app that shows a head-tracked window into a larger Windows desktop. |
+| [Unity package](RokidUnity/README.md) | `RokidTracking.dll` plus a stereo camera rig, for your own 3D apps. |
+| [WebHID sample](RokidWeb/README.md) | A Chrome/Edge page that reads the glasses directly and renders a stereo three.js scene. |
+
+## Desktop app
+
+The desktop app is a Windows desktop viewport for **Rokid Max** and **Rokid Max 2** glasses. It displays a native-resolution
 region of a larger Windows virtual desktop and moves that region using the glasses' 3DOF IMU.
 
 > [!IMPORTANT]
-> Vardian is alpha software. Test new builds before relying on them for daily work.
+> DepthTether is alpha software. Test new builds before relying on them for daily work.
 
 ## Highlights
 
@@ -28,9 +42,9 @@ region of a larger Windows virtual desktop and moves that region using the glass
 
 ## How it works
 
-Vardian places its output window on the Rokid Max display. Every frame, it copies the visible
+DepthTether places its output window on the Rokid Max display. Every frame, it copies the visible
 desktop region into that window using `BitBlt` with `SRCCOPY`. Source and destination pixels are
-kept at the same size, so Vardian does not squeeze an entire 4K desktop into the glasses' display.
+kept at the same size, so DepthTether does not squeeze an entire 4K desktop into the glasses' display.
 
 The Rokid Max gyroscope controls a floating-point target viewport. A time-aware low-pass filter,
 dead zone, and a second target-follow step reduce jitter while retaining responsive head tracking.
@@ -47,24 +61,24 @@ tracking state for later frames.
 
 Additional desktop space can come from physical monitors, an HDMI dummy plug, or a virtual display
 driver such as [IddSampleDriver](https://github.com/roshkins/IddSampleDriver). Driver installation
-requirements depend on the selected solution; Vardian itself is designed to run as a normal user.
+requirements depend on the selected solution; DepthTether itself is designed to run as a normal user.
 
 ## Build
 
-Open `Vardian_Project.sln` in Visual Studio, select `Release | x64`, and build the `Vardian`
+Open `DepthTether.sln` in Visual Studio, select `Release | x64`, and build the `DepthTether`
 project.
 
 From a Visual Studio Developer Command Prompt, the application project can also be built with:
 
 ```powershell
-msbuild Vardian.vcxproj /m /p:Configuration=Release /p:Platform=x64
+msbuild DepthTether.vcxproj /m /p:Configuration=Release /p:Platform=x64
 ```
 
 The expected output is:
 
 ```text
-x64\Release\Vardian.exe
-x64\Release\vardian.ini
+x64\Release\DepthTether.exe
+x64\Release\depthtether.ini
 ```
 
 The separate setup project requires the appropriate Visual Studio Installer Projects extension.
@@ -73,18 +87,20 @@ The separate setup project requires the appropriate Visual Studio Installer Proj
 
 1. Connect the Rokid Max and configure it as an extended Windows display.
 2. Make sure the desktop region excluding the Rokid display is at least as large as the viewport.
-3. Start `Vardian.exe`.
-4. Right-click the Vardian tray icon to open tracking settings or recenter the viewport.
+3. Start `DepthTether.exe`.
+4. Right-click the DepthTether tray icon to open tracking settings or recenter the viewport.
 5. Turn your head left or right to navigate the wider desktop.
 
-Vardian moves the Rokid display to the right side of the Windows virtual desktop during
+DepthTether moves the Rokid display to the right side of the Windows virtual desktop during
 initialization. Windows display changes cause the application to detect and initialize the device
 again.
 
 ## Tracking settings
 
 Open **Tracking settings...** from the tray icon. Numeric changes take effect after pressing
-**Apply** and are saved to `vardian.ini` next to the executable.
+**Apply** and are saved to `depthtether.ini` next to the executable. If only a `vardian.ini` is
+found there, it is copied to `depthtether.ini` on first start, so existing settings and room
+calibration carry over.
 
 | Setting | Default | Valid range | Description |
 | --- | ---: | ---: | --- |
@@ -95,13 +111,13 @@ Open **Tracking settings...** from the tray icon. Numeric changes take effect af
 | Lock vertical movement | `false` | Boolean | Keeps the viewport's vertical position fixed. |
 | Invert left/right | `false` | Boolean | Flips left/right movement in uncalibrated mode, on top of the per-model default. |
 
-The smoothing value describes the nominal response at 60 Hz. Vardian adjusts the effective filter
+The smoothing value describes the nominal response at 60 Hz. DepthTether adjusts the effective filter
 coefficient using the measured frame time, so behavior remains similar if the update interval
 varies.
 
 ## Device settings
 
-The `[device]` section of `vardian.ini` is edited by hand:
+The `[device]` section of `depthtether.ini` is edited by hand:
 
 | Setting | Default | Description |
 | --- | ---: | --- |
@@ -112,7 +128,7 @@ The `[device]` section of `vardian.ini` is edited by hand:
 
 ### Display modes
 
-| Mode | Resolution | What Vardian draws |
+| Mode | Resolution | What DepthTether draws |
 | --- | --- | --- |
 | 2D | 1920×1080 | The 1920×1080 viewport, pixel for pixel. |
 | Half SBS | 1920×1080 | The viewport squeezed to 960 px wide into each half; the glasses stretch each half back to full width, so text is softer horizontally. |
@@ -123,11 +139,11 @@ for 3840×1080 and 2D for 1920×1080; choose **Half SBS** in the tray menu if th
 mode (each eye then shows a doubled, squeezed image in 2D mode).
 
 The fusion calibrates the gyro bias after the glasses have been still for about a second. Keep
-your head still briefly after starting Vardian for the least drift.
+your head still briefly after starting DepthTether for the least drift.
 
 ## Configuration file
 
-Default `vardian.ini`:
+Default `depthtether.ini`:
 
 ```ini
 [tracking]
@@ -156,7 +172,7 @@ Room calibration ties the desktop to your physical surroundings, using the see-t
 the glasses:
 
 1. Choose **Calibrate to room...** from the tray menu, press **Calibrate room** in the tracking
-   settings, or press the calibration shortcut (`Ctrl+Alt+C`; if another app owns it, Vardian
+   settings, or press the calibration shortcut (`Ctrl+Alt+C`; if another app owns it, DepthTether
    uses `Ctrl+Alt+K` or `Ctrl+Alt+Shift+C` and shows the one in use in the tray menu).
 2. The glasses show a green cross over a see-through background. Turn your head until the cross
    is on the spot that should be the **left** edge of your desktop and press `Space` (or
@@ -175,12 +191,12 @@ glasses' sensor is mounted.
 By default the viewport moves over all displays except the glasses. **Source display** in the
 tray menu restricts it to one display, for example a virtual display made just for the glasses.
 
-Vardian cannot create a virtual display itself: that needs a signed Windows display driver
+DepthTether cannot create a virtual display itself: that needs a signed Windows display driver
 installed with administrator rights. Install an indirect display driver (for example
 [IddSampleDriver](https://github.com/roshkins/IddSampleDriver) or a similar virtual display
 driver), set its resolution in that driver's configuration and in Windows **Display settings**,
-then pick it under **Source display**. Vardian reads the size from Windows, so no size needs to be
-entered in Vardian.
+then pick it under **Source display**. DepthTether reads the size from Windows, so no size needs to be
+entered in DepthTether.
 
 In room mode, turning past the edge of the source shows black instead of holding the edge in
 view, so the desktop stays fixed in the room.
@@ -205,7 +221,7 @@ mode extrapolates head motion by `prediction_ms` and only smooths while the head
 this small.
 
 The glasses have no compass, so the heading is only known relative to where they started. The
-calibrated width and vertical centre are saved in `vardian.ini`; after a restart Vardian centres
+calibrated width and vertical centre are saved in `depthtether.ini`; after a restart DepthTether centres
 the desktop on wherever you are looking when tracking starts. While calibrated, **Recenter**
 (`Ctrl+Alt+R`) makes the current head direction the centre of the desktop, which also corrects
 slow drift. **Clear room calibration** in the tray menu returns to the relative tracking mode.
@@ -221,10 +237,10 @@ viewport in place. It also clears pending filtered movement so the viewport does
 Available controls:
 
 - Press `Ctrl+Alt+R` from any application.
-- Choose **Recenter** from the Vardian tray menu.
+- Choose **Recenter** from the DepthTether tray menu.
 - Press **Recenter** in the tracking settings window.
 
-If another application already owns `Ctrl+Alt+R`, Vardian logs the registration failure and the
+If another application already owns `Ctrl+Alt+R`, DepthTether logs the registration failure and the
 tray/settings controls remain available.
 
 ## Diagnostics
@@ -232,7 +248,7 @@ tray/settings controls remain available.
 Runtime errors are written beside the executable to:
 
 ```text
-Vardian.exe.err.log
+DepthTether.exe.err.log
 ```
 
 Debug builds additionally log the raw and filtered yaw/pitch movement plus target and current
@@ -243,24 +259,33 @@ viewport coordinates. Tracking diagnostics are rate-limited and excluded from Re
 - Rokid glasses are identified by their display name (`Rokid Max`, `Rokid Max 2`) and USB VID/PID.
 - Yaw has no absolute reference (the magnetometer is not used), so slow yaw drift is still
   possible. Bias calibration and the dead zone limit it, and Recenter corrects it.
-- Vardian only reads from the glasses; it does not send commands such as switching between 2D
+- DepthTether only reads from the glasses; it does not send commands such as switching between 2D
   and 3D display modes.
-- Vardian intentionally shows only a native-resolution desktop region; it does not provide a
+- DepthTether intentionally shows only a native-resolution desktop region; it does not provide a
   scaled overview of the entire virtual desktop.
 - This project does not integrate with SteamVR or OpenXR.
 - Hardware behavior depends on the Windows display layout, USB connection, and Rokid firmware.
 
-## Acknowledgements
+## Credits
 
-Vardian incorporates ideas or code derived from:
+DepthTether is a derivative of **[Vardian](https://github.com/github-nico-code/Vardian)**, created by
+**github-nico-code**, with viewport smoothing contributed by **Robert Akopyan**. The desktop app's
+capture, viewport and tray code, and the Rokid USB support, come from Vardian. The About box links to
+the original project.
+
+Vardian in turn incorporates ideas or code derived from:
 
 - [Monado](https://monado.freedesktop.org/)
 - Microsoft Windows samples
 - [Void Computing's Rokid protocol notes](https://voidcomputing.hu/blog/good-bad-ugly/#the-rokid-air-mcu-protocol)
 
-The original Vardian project is maintained at
-[github-nico-code/Vardian](https://github.com/github-nico-code/Vardian).
+It also bundles [Easylogging++](https://github.com/abumq/easyloggingpp) (MIT License).
 
 ## License
 
-Vardian is distributed under the [Boost Software License 1.0](LICENSE.txt).
+DepthTether uses two licenses; [NOTICE.md](NOTICE.md) lists which files are under which.
+
+- Code derived from Vardian stays under the [Boost Software License 1.0](LICENSE.txt), with its
+  original copyright notice.
+- New code written for DepthTether (sensor fusion, room calibration, the Unity package and the
+  WebHID sample) is under the [MIT License](LICENSE-MIT).

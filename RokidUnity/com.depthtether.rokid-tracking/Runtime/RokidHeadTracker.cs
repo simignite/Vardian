@@ -2,7 +2,7 @@ using System;
 using System.Text;
 using UnityEngine;
 
-namespace Vardian.Rokid
+namespace DepthTether.Rokid
 {
     /// <summary>
     /// Rotates this transform with the wearer's head (3DoF, rotation only).

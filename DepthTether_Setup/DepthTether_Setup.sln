@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34330.188
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{54435603-DBB4-11D2-8724-00A0C9A8B90C}") = "Vardian_Setup", "Vardian_Setup.vdproj", "{4C27BAAB-5369-4CA2-B48E-0367946499E2}"
+Project("{54435603-DBB4-11D2-8724-00A0C9A8B90C}") = "DepthTether_Setup", "DepthTether_Setup.vdproj", "{4C27BAAB-5369-4CA2-B48E-0367946499E2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

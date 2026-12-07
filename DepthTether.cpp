@@ -1,10 +1,10 @@
-﻿// Vardian.cpp : Definiert den Einstiegspunkt für die Anwendung.
+﻿// DepthTether.cpp : Definiert den Einstiegspunkt für die Anwendung.
 // 
 // Source code created with the help of ChatGPT. It was a great help for me.
 //
 
 #include "framework.h"
-#include "Vardian.h"
+#include "DepthTether.h"
 #include <string>
 #include <memory>
 #include <vector>
@@ -67,7 +67,7 @@ constexpr int IDC_RECENTER_TRACKING = 2007;
 constexpr int IDC_INVERT_HORIZONTAL = 2008;
 constexpr int IDC_CALIBRATE_ROOM = 2009;
 
-constexpr wchar_t TRACKING_SETTINGS_WINDOW_CLASS[] = L"VardianTrackingSettings";
+constexpr wchar_t TRACKING_SETTINGS_WINDOW_CLASS[] = L"DepthTetherTrackingSettings";
 
 //! Helper define to make code more readable.
 #define U_1_000_000_000 (1000 * 1000 * 1000)
@@ -236,7 +236,17 @@ std::wstring GetTrackingIniPath()
     else {
         path.clear();
     }
-    path += L"vardian.ini";
+    const std::wstring folder = path;
+    path += L"depthtether.ini";
+
+    // One-time migration: keep the settings and room calibration saved by
+    // Vardian (or by earlier builds of this project) next to the exe.
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        const std::wstring legacy = folder + L"vardian.ini";
+        if (GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            CopyFileW(legacy.c_str(), path.c_str(), TRUE);
+        }
+    }
     return path;
 }
 
@@ -269,7 +279,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
 
     // TODO: Hier Code einfügen.
-    LOG(INFO) << "Start Vardian";
+    LOG(INFO) << "Start DepthTether";
 
     trackingIniPath = GetTrackingIniPath();
     viewportTracking.set_settings(load_viewport_tracking_settings(trackingIniPath));
@@ -314,7 +324,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
     // Globale Zeichenfolgen initialisieren
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
-    LoadStringW(hInstance, IDC_VARDIAN, szWindowClass, MAX_LOADSTRING);
+    LoadStringW(hInstance, IDC_DEPTHTETHER, szWindowClass, MAX_LOADSTRING);
     MyRegisterClass(hInstance);
 
     HWND hWnd = nullptr;
@@ -352,7 +362,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
     }
 
-    HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_VARDIAN));
+    HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_DEPTHTETHER));
 
     // 1 ms timer resolution so the update timer can follow 90/120 Hz.
     timeBeginPeriod(1);
@@ -387,7 +397,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         return FALSE;
     }
 
-    LOG(INFO) << "Finish Vardian";
+    LOG(INFO) << "Finish DepthTether";
 
     return (int) msg.wParam;
 }
@@ -410,10 +420,10 @@ ATOM MyRegisterClass(HINSTANCE hInstance) noexcept
     wcex.cbClsExtra     = 0;
     wcex.cbWndExtra     = 0;
     wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_VARDIAN));
+    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_DEPTHTETHER));
     wcex.hCursor        = LoadCursor(nullptr, IDC_NO);
     wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
-    wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_VARDIAN);
+    wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_DEPTHTETHER);
     wcex.lpszClassName  = szWindowClass;
     wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
 
@@ -1290,8 +1300,8 @@ bool apply_tracking_settings(HWND window) noexcept
     if (!save_viewport_tracking_settings(trackingIniPath, settings)) {
         LOG(WARNING) << "Could not save tracking settings to " << ws2s(trackingIniPath);
         MessageBoxW(window,
-            L"The settings are active, but vardian.ini could not be saved.",
-            L"Vardian", MB_OK | MB_ICONWARNING);
+            L"The settings are active, but depthtether.ini could not be saved.",
+            L"DepthTether", MB_OK | MB_ICONWARNING);
     }
     return true;
 }
@@ -1385,7 +1395,7 @@ void ShowTrackingSettingsWindow(HWND owner)
         window_class.cbSize = sizeof(window_class);
         window_class.lpfnWndProc = TrackingSettingsWndProc;
         window_class.hInstance = hInst;
-        window_class.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_VARDIAN));
+        window_class.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_DEPTHTETHER));
         window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
         window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
         window_class.lpszClassName = TRACKING_SETTINGS_WINDOW_CLASS;
@@ -1399,7 +1409,7 @@ void ShowTrackingSettingsWindow(HWND owner)
     }
 
     trackingSettingsWindow = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-        TRACKING_SETTINGS_WINDOW_CLASS, L"Vardian tracking settings",
+        TRACKING_SETTINGS_WINDOW_CLASS, L"DepthTether tracking settings",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
         CW_USEDEFAULT, CW_USEDEFAULT, 405, 295,
         owner, nullptr, hInst, nullptr);
@@ -1460,12 +1470,12 @@ static void RegisterCalibrationKeys(bool enable) noexcept
 void StartCalibration() noexcept
 {
     if (!running || !rokid_device.is_running()) {
-        MessageBoxW(NULL, L"Connect the Rokid glasses before calibrating.", L"Vardian", MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(NULL, L"Connect the Rokid glasses before calibrating.", L"DepthTether", MB_OK | MB_ICONINFORMATION);
         return;
     }
     if (!rokid_device.use_fusion()) {
-        MessageBoxW(NULL, L"Room calibration needs 3DoF fusion. Set fusion=true in the [device] section of vardian.ini.",
-            L"Vardian", MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(NULL, L"Room calibration needs 3DoF fusion. Set fusion=true in the [device] section of depthtether.ini.",
+            L"DepthTether", MB_OK | MB_ICONINFORMATION);
         return;
     }
     if (CalibrationCapturing()) {
@@ -2123,7 +2133,7 @@ void AddTaskbarIcon(HWND hWnd) noexcept
     nid.uID = IDI_MYICON;
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_MYMESSAGE;
-    nid.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_VARDIAN));
+    nid.hIcon = LoadIcon(hInst, MAKEINTRESOURCE(IDI_DEPTHTETHER));
     wcscpy_s(nid.szTip, L"Right mouse click for menu.");
 
     // Add the icon

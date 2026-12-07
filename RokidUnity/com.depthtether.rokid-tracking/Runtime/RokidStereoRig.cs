@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Vardian.Rokid
+namespace DepthTether.Rokid
 {
     public enum RokidDisplayMode
     {
@@ -30,7 +30,7 @@ namespace Vardian.Rokid
         [Tooltip("Distance between the eyes in metres.")]
         [Range(0.05f, 0.08f)] public float ipd = 0.063f;
 
-        [Tooltip("Optical focal length of one eye in pixels (vardian.ini [calibration] focal_px). " +
+        [Tooltip("Optical focal length of one eye in pixels (depthtether.ini [calibration] focal_px). " +
                  "2360 = about 44 deg horizontal / 26 deg vertical. Sets the field of view so virtual objects keep their real size.")]
         [Range(900f, 6000f)] public float focalPixels = 2360f;
 

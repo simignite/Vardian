@@ -1,6 +1,6 @@
 // Rokid Max / Max 2 head tracking over WebHID (Chrome / Edge).
 //
-// A straight port of Vardian's RokidFusion (Mahony filter + gyro bias
+// A straight port of DepthTether's RokidFusion (Mahony filter + gyro bias
 // estimation) and packet parser. No dependencies; works with any renderer.
 //
 //   import { RokidGlasses } from './rokid-webhid.js';

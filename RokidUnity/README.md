@@ -1,17 +1,17 @@
 # Rokid head tracking for Unity (Windows)
 
-This folder turns the Rokid Max / Max 2 into a 3DoF head-tracked stereo display for your own Unity app. Your app draws a side-by-side stereo scene whose cameras follow your head. That keeps virtual objects fixed in the room, instead of Vardian scrolling the whole Windows desktop.
+This folder turns the Rokid Max / Max 2 into a 3DoF head-tracked stereo display for your own Unity app. Your app draws a side-by-side stereo scene whose cameras follow your head. That keeps virtual objects fixed in the room, instead of the DepthTether desktop app scrolling the whole Windows desktop.
 
 ```
 RokidUnity/
   Native/                         RokidTracking.dll source (Visual Studio project)
-  com.vardian.rokid-tracking/     Unity package (UPM)
+  com.depthtether.rokid-tracking/     Unity package (UPM)
     Runtime/                      RokidHeadTracker, RokidStereoRig, RokidDisplayPlacer, native bindings
     Editor/                       GameObject > Rokid > Stereo Rig menu
     Plugins/x86_64/               RokidTracking.dll goes here (built locally, not in git)
 ```
 
-The DLL uses the same HID reader and Mahony sensor fusion as Vardian (`Rokid.cpp`, `RokidFusion.cpp` in the repository root). That includes gyro bias calibration while the head is still, gravity-referenced pitch and roll, and the Max 2's flipped yaw axis.
+The DLL uses the same HID reader and Mahony sensor fusion as DepthTether (`Rokid.cpp`, `RokidFusion.cpp` in the repository root). That includes gyro bias calibration while the head is still, gravity-referenced pitch and roll, and the Max 2's flipped yaw axis.
 
 ## 1. Build RokidTracking.dll
 
@@ -23,7 +23,7 @@ You need Visual Studio 2022 with the **Desktop development with C++** workload.
 
 Run it from the repository root. You can also open `RokidUnity\Native\RokidTracking.vcxproj` in Visual Studio and build **Release | x64**.
 
-The build writes `RokidUnity\Native\bin\Release\RokidTracking.dll` and copies it to `RokidUnity\com.vardian.rokid-tracking\Plugins\x86_64\`. `*.dll` is git-ignored, so rebuild it after a fresh clone.
+The build writes `RokidUnity\Native\bin\Release\RokidTracking.dll` and copies it to `RokidUnity\com.depthtether.rokid-tracking\Plugins\x86_64\`. `*.dll` is git-ignored, so rebuild it after a fresh clone.
 
 > If Unity has the package open, Unity locks the DLL and the copy step prints a warning. Close Unity, then build again or copy the file by hand.
 
@@ -32,10 +32,10 @@ The build writes `RokidUnity\Native\bin\Release\RokidTracking.dll` and copies it
 The package needs Unity 2021.3 or newer. It was compile-checked against 2022.3 and Unity 6.
 
 1. Open **Window > Package Manager**.
-2. Click **+**, choose **Add package from disk…**, and select `RokidUnity/com.vardian.rokid-tracking/package.json`.
+2. Click **+**, choose **Add package from disk…**, and select `RokidUnity/com.depthtether.rokid-tracking/package.json`.
 3. Select `Plugins/x86_64/RokidTracking.dll` in the Project window. Check that the inspector shows **Editor** and **Standalone Windows x86_64** enabled with CPU **x86_64**. Unity normally does this automatically for `x86_64` folders.
 
-You can also copy the whole `com.vardian.rokid-tracking` folder into your project's `Packages/` folder.
+You can also copy the whole `com.depthtether.rokid-tracking` folder into your project's `Packages/` folder.
 
 ## 3. Scene setup
 
@@ -51,11 +51,11 @@ You can also copy the whole `com.vardian.rokid-tracking` folder into your projec
 
 | Component | Setting | Notes |
 |---|---|---|
-| Head Tracker | Prediction Ms | Default 20. Higher values hide more lag but overshoot on quick stops. Vardian's `prediction_ms` uses the same idea. |
+| Head Tracker | Prediction Ms | Default 20. Higher values hide more lag but overshoot on quick stops. DepthTether's `prediction_ms` uses the same idea. |
 | Head Tracker | Recenter Key | Default **R**, with the legacy Input Manager. You can call `Recenter()` from your own input code. |
 | Head Tracker | Recenter On Start | Sets "straight ahead" to wherever you're looking when tracking starts. |
 | Stereo Rig | Display Mode | **Auto** uses full SBS when the window is at least 3× wider than tall (3840×1080), otherwise mono. Set **Half Side By Side** if the glasses are in half SBS (1920×1080 stereo). It must match the mode set on the glasses. |
-| Stereo Rig | Focal Pixels | Sets the field of view. Use `focal_px` from `vardian.ini` `[calibration]` if you ran Vardian's scale calibration; the default 2360 is about 44° × 26°. When it's right, a 1 m object at 2 m looks 1 m wide in the room. |
+| Stereo Rig | Focal Pixels | Sets the field of view. Use `focal_px` from `depthtether.ini` `[calibration]` if you ran DepthTether's scale calibration; the default 2360 is about 44° × 26°. When it's right, a 1 m object at 2 m looks 1 m wide in the room. |
 | Stereo Rig | IPD | Your eye spacing in metres. |
 
 The rig runs in the Editor too. Press Play with the glasses plugged in, and the Game view follows your head. Set the Game view to **3840x1080** (add it under the resolution dropdown, **+**) to see the SBS layout. To view it in the glasses during development, drag the Game view onto the glasses' display and maximise it.
@@ -71,14 +71,14 @@ The rig runs in the Editor too. Press Play with the glasses plugged in, and the 
 
 Switch the glasses to **full SBS (3840×1080)** with their own button or menu before starting the app. On launch, Rokid Display Placer finds the glasses' display, moves the window onto it, and makes it borderless fullscreen there. VSync on the glasses' 60 Hz (or 90 Hz) display keeps frame pacing smooth.
 
-## 5. Using it alongside Vardian
+## 5. Using it alongside the DepthTether desktop app
 
-Both programs can read the glasses at the same time, because the HID device is shared. Vardian, however, scrolls the desktop under your Unity window. Quit Vardian, or pick a source display in it that doesn't include the glasses, while you run your app.
+Both programs can read the glasses at the same time, because the HID device is shared. The desktop app, however, scrolls the desktop under your Unity window. Quit it, or pick a source display in it that doesn't include the glasses, while you run your app.
 
 ## Scripting API
 
 ```csharp
-var tracker = GetComponent<Vardian.Rokid.RokidHeadTracker>();
+var tracker = GetComponent<DepthTether.Rokid.RokidHeadTracker>();
 tracker.Recenter();                 // current heading becomes straight ahead
 bool ok = tracker.IsTracking;       // false while unplugged (it retries every 2 s)
 Quaternion q = tracker.HeadRotation;

@@ -46,6 +46,11 @@
 /Win32
 
 # Build intermediates
-/Vardian/x64/
+/DepthTether/x64/
 RokidUnity/Native/bin/
 RokidUnity/Native/obj/
+/.vs/DepthTether
+/DepthTether.aps
+/DepthTether_Setup/.vs/
+/DepthTether_Setup/Debug/
+/DepthTether_Setup/Release/

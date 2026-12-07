@@ -1,16 +1,16 @@
 //{{NO_DEPENDENCIES}}
 // Von Microsoft Visual C++ generierte Includedatei.
-// Verwendet durch Vardian.rc
+// Verwendet durch DepthTether.rc
 //
 #define IDC_MYICON                      2
 #define IDI_MYICON                      101
-#define IDD_VARDIAN_DIALOG              102
+#define IDD_DEPTHTETHER_DIALOG              102
 #define IDS_APP_TITLE                   103
 #define IDD_ABOUTBOX                    103
 #define IDM_ABOUT                       104
-#define IDI_VARDIAN                     107
+#define IDI_DEPTHTETHER                     107
 #define IDI_SMALL                       108
-#define IDC_VARDIAN                     109
+#define IDC_DEPTHTETHER                     109
 #define IDT_TIMER_COPY                  110
 #define IDR_MAINFRAME                   128
 #define IDI_ISLEFT                      135
