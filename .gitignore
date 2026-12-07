@@ -47,6 +47,7 @@
 
 # Build intermediates
 /DepthTether/x64/
+/Vardian/x64/
 RokidUnity/Native/bin/
 RokidUnity/Native/obj/
 /.vs/DepthTether
