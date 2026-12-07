@@ -13,6 +13,9 @@ constexpr double kNominalFrameSeconds = 1.0 / 60.0;
 constexpr double kTargetFollowAlpha = 0.25;
 constexpr double kGyroUnitsPerPixel = 100000.0;
 constexpr double kMaximumFrameSeconds = 0.1;
+// Absolute (room) mode: target speed, in pixels per second, above which
+// smoothing is bypassed entirely so the desktop keeps up with the head.
+constexpr double kAbsoluteFastSpeed = 250.0;
 
 double read_double(const std::wstring& ini_path, const wchar_t* key,
     double default_value, double minimum, double maximum) noexcept
@@ -146,13 +149,16 @@ RECT ViewportTrackingState::update(double gyro_x, double gyro_y, double dt_secon
     if (!std::isfinite(dt_seconds) || dt_seconds <= 0.0) {
         dt_seconds = kNominalFrameSeconds;
     }
-    dt_seconds = std::min(dt_seconds, kMaximumFrameSeconds);
+    dt_seconds = (std::min)(dt_seconds, kMaximumFrameSeconds);
 
     // Rokid X maps to pitch/vertical movement and Rokid Y maps to
     // yaw/horizontal movement in the original Vardian implementation.
     double raw_x_velocity = -(gyro_y / kGyroUnitsPerPixel) / dt_seconds;
     double raw_y_velocity = -(gyro_x / kGyroUnitsPerPixel) / dt_seconds;
     raw_x_velocity *= settings_.horizontal_sensitivity;
+    if (settings_.invert_horizontal) {
+        raw_x_velocity = -raw_x_velocity;
+    }
     raw_y_velocity *= settings_.vertical_sensitivity;
 
     const double raw_yaw = raw_x_velocity;
@@ -195,12 +201,69 @@ RECT ViewportTrackingState::update(double gyro_x, double gyro_y, double dt_secon
     debug_.current_x = current_x_;
     debug_.current_y = current_y_;
 
+    return make_result(viewport, desktop_bounds);
+}
+
+RECT ViewportTrackingState::update_absolute(double target_x, double target_y, double dt_seconds,
+    const RECT& viewport, const RECT& desktop_bounds) noexcept
+{
+    if (!initialized_) {
+        reset(viewport, desktop_bounds);
+    }
+    if (!std::isfinite(dt_seconds) || dt_seconds <= 0.0) {
+        dt_seconds = kNominalFrameSeconds;
+    }
+    dt_seconds = (std::min)(dt_seconds, kMaximumFrameSeconds);
+    const LONG margin_x = viewport.right - viewport.left;
+    const LONG margin_y = viewport.bottom - viewport.top;
+    if (!std::isfinite(target_x) || !std::isfinite(target_y)) {
+        return make_result(viewport, desktop_bounds, margin_x, margin_y);
+    }
+
+    // Adaptive low-pass: while the head is still, the smoothing setting
+    // removes sensor jitter; while it turns, smoothing fades out so the
+    // desktop does not lag behind (lag reads as the screen being dragged
+    // along with the head). There is no second follow stage in this mode.
+    if (settings_.lock_vertical) {
+        target_y = current_y_;
+    }
+    const double dx = target_x - target_x_;
+    const double dy = target_y - target_y_;
+    const double speed = std::sqrt(dx * dx + dy * dy) / dt_seconds;
+    const double base_alpha = time_adjusted_alpha(settings_.smoothing, dt_seconds);
+    const double motion = std::clamp(speed / kAbsoluteFastSpeed, 0.0, 1.0);
+    const double alpha = base_alpha + (1.0 - base_alpha) * motion;
+    target_x_ += alpha * dx;
+    target_y_ += alpha * dy;
+    current_x_ = target_x_;
+    current_y_ = target_y_;
+    clamp_state(viewport, desktop_bounds, margin_x, margin_y);
+
+    // Keep the relative-mode state consistent so switching modes is seamless.
+    center_x_ = current_x_;
+    center_y_ = current_y_;
+    yaw_offset_ = target_x_ - center_x_;
+    pitch_offset_ = target_y_ - center_y_;
+    filtered_x_velocity_ = 0.0;
+    filtered_y_velocity_ = 0.0;
+
+    debug_.target_x = target_x_;
+    debug_.target_y = target_y_;
+    debug_.current_x = current_x_;
+    debug_.current_y = current_y_;
+
+    return make_result(viewport, desktop_bounds, margin_x, margin_y);
+}
+
+RECT ViewportTrackingState::make_result(const RECT& viewport, const RECT& desktop_bounds,
+    LONG margin_x, LONG margin_y) const noexcept
+{
     const LONG width = viewport.right - viewport.left;
     const LONG height = viewport.bottom - viewport.top;
-    const LONG minimum_x = desktop_bounds.left;
-    const LONG minimum_y = desktop_bounds.top;
-    const LONG maximum_x = std::max(minimum_x, desktop_bounds.right - width);
-    const LONG maximum_y = std::max(minimum_y, desktop_bounds.bottom - height);
+    const LONG minimum_x = desktop_bounds.left - margin_x;
+    const LONG minimum_y = desktop_bounds.top - margin_y;
+    const LONG maximum_x = (std::max)(minimum_x, desktop_bounds.right - width + margin_x);
+    const LONG maximum_y = (std::max)(minimum_y, desktop_bounds.bottom - height + margin_y);
 
     RECT result{};
     result.left = std::clamp(static_cast<LONG>(std::llround(current_x_)), minimum_x, maximum_x);
@@ -246,14 +309,14 @@ double ViewportTrackingState::clamp_coordinate(double value, double minimum,
 }
 
 void ViewportTrackingState::clamp_state(const RECT& viewport,
-    const RECT& desktop_bounds) noexcept
+    const RECT& desktop_bounds, double margin_x, double margin_y) noexcept
 {
     const double width = static_cast<double>(viewport.right - viewport.left);
     const double height = static_cast<double>(viewport.bottom - viewport.top);
-    const double minimum_x = static_cast<double>(desktop_bounds.left);
-    const double minimum_y = static_cast<double>(desktop_bounds.top);
-    const double maximum_x = static_cast<double>(desktop_bounds.right) - width;
-    const double maximum_y = static_cast<double>(desktop_bounds.bottom) - height;
+    const double minimum_x = static_cast<double>(desktop_bounds.left) - margin_x;
+    const double minimum_y = static_cast<double>(desktop_bounds.top) - margin_y;
+    const double maximum_x = static_cast<double>(desktop_bounds.right) - width + margin_x;
+    const double maximum_y = static_cast<double>(desktop_bounds.bottom) - height + margin_y;
 
     target_x_ = clamp_coordinate(target_x_, minimum_x, maximum_x);
     target_y_ = clamp_coordinate(target_y_, minimum_y, maximum_y);
@@ -277,6 +340,7 @@ ViewportTrackingSettings load_viewport_tracking_settings(const std::wstring& ini
     settings.dead_zone = read_double(ini_path, L"dead_zone",
         settings.dead_zone, 0.0, 10000.0);
     settings.lock_vertical = read_bool(ini_path, L"lock_vertical", settings.lock_vertical);
+    settings.invert_horizontal = read_bool(ini_path, L"invert_horizontal", settings.invert_horizontal);
     settings.sanitize();
     return settings;
 }
@@ -302,5 +366,6 @@ bool save_viewport_tracking_settings(const std::wstring& ini_path,
     ok = write_value(ini_path, L"smoothing", smoothing) && ok;
     ok = write_value(ini_path, L"dead_zone", dead_zone) && ok;
     ok = write_value(ini_path, L"lock_vertical", settings.lock_vertical ? L"true" : L"false") && ok;
+    ok = write_value(ini_path, L"invert_horizontal", settings.invert_horizontal ? L"true" : L"false") && ok;
     return ok;
 }

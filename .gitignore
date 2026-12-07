@@ -44,3 +44,14 @@
 /.vs/Vardian_Project
 /Vardian_Setup/.vs/Vardian_Setup/v17
 /Win32
+
+# Build intermediates
+/DepthTether/x64/
+/Vardian/x64/
+RokidUnity/Native/bin/
+RokidUnity/Native/obj/
+/.vs/DepthTether
+/DepthTether.aps
+/DepthTether_Setup/.vs/
+/DepthTether_Setup/Debug/
+/DepthTether_Setup/Release/

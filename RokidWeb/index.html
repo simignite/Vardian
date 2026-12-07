@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rokid WebHID head tracking</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; color: #e8e8e8; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #panel {
+    position: fixed; top: 12px; left: 12px; width: 330px; padding: 14px 16px;
+    background: rgba(24, 26, 30, 0.92); border: 1px solid #333; border-radius: 10px;
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 8px; }
+  #panel p { margin: 6px 0; color: #aaa; font-size: 12.5px; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .row label { flex: 0 0 110px; color: #bbb; }
+  .row input[type=range] { flex: 1; }
+  .row output { flex: 0 0 52px; text-align: right; font-variant-numeric: tabular-nums; }
+  button, select, input[type=number] {
+    font: inherit; color: #eee; background: #2b2f36; border: 1px solid #444; border-radius: 6px; padding: 5px 10px;
+  }
+  button:hover:not(:disabled) { background: #363b44; }
+  button:disabled { opacity: 0.45; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  #status { font-variant-numeric: tabular-nums; white-space: pre; font-size: 12.5px; color: #9ad; }
+  #error { color: #f88; font-size: 12.5px; }
+  kbd { background: #333; border-radius: 3px; padding: 0 4px; font-size: 12px; }
+  /* In fullscreen on the glasses the panel would sit in one eye: hide it. */
+  :fullscreen #panel { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Rokid head tracking (WebHID)</h1>
+  <p>Chrome reads the glasses' motion sensor directly. The scene is rendered side by side and stays fixed in the room as you turn your head.</p>
+  <div class="buttons">
+    <button id="connect" class="primary">Connect glasses</button>
+    <button id="fullscreen">Fullscreen on glasses</button>
+    <button id="recenter" disabled>Recenter</button>
+    <button id="xr" hidden>Enter VR (WebXR)</button>
+  </div>
+  <div class="row"><label for="mode">Display mode</label>
+    <select id="mode">
+      <option value="auto">Auto (by window shape)</option>
+      <option value="mono">2D (mono)</option>
+      <option value="half">Half SBS (1920x1080)</option>
+      <option value="full">Full SBS (3840x1080)</option>
+    </select></div>
+  <div class="row"><label for="prediction">Prediction</label><input id="prediction" type="range" min="0" max="60" step="1"><output id="predictionOut"></output></div>
+  <div class="row"><label for="focal">Focal length (px)</label><input id="focal" type="range" min="1200" max="4000" step="10"><output id="focalOut"></output></div>
+  <div class="row"><label for="ipd">IPD (mm)</label><input id="ipd" type="range" min="50" max="80" step="0.5"><output id="ipdOut"></output></div>
+  <div class="row"><label for="recenterOnPutOn">Recenter on put-on</label><input id="recenterOnPutOn" type="checkbox"><span style="color:#888;font-size:12px">when the glasses are put on</span></div>
+  <div class="row"><label for="lowLatency">Low latency</label><input id="lowLatency" type="checkbox"><span style="color:#888;font-size:12px">untick if you see tearing</span></div>
+  <div id="status">Not connected</div>
+  <div id="error"></div>
+  <p><kbd>R</kbd> recenter &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>M</kbd> next mode &nbsp; <kbd>Esc</kbd> leave fullscreen</p>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

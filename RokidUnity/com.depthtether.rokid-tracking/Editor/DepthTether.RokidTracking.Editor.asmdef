@@ -1,0 +1,14 @@
+{
+    "name": "DepthTether.RokidTracking.Editor",
+    "rootNamespace": "DepthTether.Rokid.Editor",
+    "references": [ "DepthTether.RokidTracking" ],
+    "includePlatforms": [ "Editor" ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

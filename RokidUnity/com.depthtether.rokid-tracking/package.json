@@ -1,0 +1,9 @@
+{
+  "name": "com.depthtether.rokid-tracking",
+  "version": "0.1.0",
+  "displayName": "DepthTether: Rokid Head Tracking",
+  "description": "3DoF head tracking for Rokid Max / Max 2 glasses on Windows, with a side-by-side stereo camera rig and automatic placement of the player window on the glasses' display.",
+  "unity": "2021.3",
+  "license": "MIT",
+  "keywords": [ "rokid", "xr", "3dof", "head tracking", "stereo", "sbs" ]
+}

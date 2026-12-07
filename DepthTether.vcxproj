@@ -20,7 +20,7 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7e2d91c7-ce65-474b-ba0c-d8fbb08e0932}</ProjectGuid>
-    <RootNamespace>Vardian</RootNamespace>
+    <RootNamespace>DepthTether</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -204,12 +204,14 @@
     <ClInclude Include="helpers.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="Rokid.h" />
+    <ClInclude Include="RokidFusion.h" />
+    <ClInclude Include="SpatialCalibration.h" />
     <ClInclude Include="targetver.h" />
-    <ClInclude Include="Vardian.h" />
+    <ClInclude Include="DepthTether.h" />
     <ClInclude Include="ViewportTracking.h" />
   </ItemGroup>
   <ItemGroup>
-    <ResourceCompile Include="Vardian.rc" />
+    <ResourceCompile Include="DepthTether.rc" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="ico00001.ico" />
@@ -217,7 +219,7 @@
     <Image Include="icon1.ico" />
     <Image Include="icon2.ico" />
     <Image Include="small.ico" />
-    <Image Include="Vardian.ico" />
+    <Image Include="DepthTether.ico" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="LICENSE.txt">
@@ -234,7 +236,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">false</ExcludedFromBuild>
     </None>
-    <None Include="vardian.ini">
+    <None Include="depthtether.ini">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -242,7 +244,9 @@
     <ClCompile Include="easylogging++.cc" />
     <ClCompile Include="helpers.cpp" />
     <ClCompile Include="Rokid.cpp" />
-    <ClCompile Include="Vardian.cpp" />
+    <ClCompile Include="RokidFusion.cpp" />
+    <ClCompile Include="SpatialCalibration.cpp" />
+    <ClCompile Include="DepthTether.cpp" />
     <ClCompile Include="ViewportTracking.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
