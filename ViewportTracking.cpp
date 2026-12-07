@@ -146,7 +146,7 @@ RECT ViewportTrackingState::update(double gyro_x, double gyro_y, double dt_secon
     if (!std::isfinite(dt_seconds) || dt_seconds <= 0.0) {
         dt_seconds = kNominalFrameSeconds;
     }
-    dt_seconds = std::min(dt_seconds, kMaximumFrameSeconds);
+    dt_seconds = (std::min)(dt_seconds, kMaximumFrameSeconds);
 
     // Rokid X maps to pitch/vertical movement and Rokid Y maps to
     // yaw/horizontal movement in the original Vardian implementation.
@@ -199,8 +199,8 @@ RECT ViewportTrackingState::update(double gyro_x, double gyro_y, double dt_secon
     const LONG height = viewport.bottom - viewport.top;
     const LONG minimum_x = desktop_bounds.left;
     const LONG minimum_y = desktop_bounds.top;
-    const LONG maximum_x = std::max(minimum_x, desktop_bounds.right - width);
-    const LONG maximum_y = std::max(minimum_y, desktop_bounds.bottom - height);
+    const LONG maximum_x = (std::max)(minimum_x, desktop_bounds.right - width);
+    const LONG maximum_y = (std::max)(minimum_y, desktop_bounds.bottom - height);
 
     RECT result{};
     result.left = std::clamp(static_cast<LONG>(std::llround(current_x_)), minimum_x, maximum_x);

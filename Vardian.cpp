@@ -1,4 +1,4 @@
-// Vardian.cpp : Definiert den Einstiegspunkt für die Anwendung.
+﻿// Vardian.cpp : Definiert den Einstiegspunkt für die Anwendung.
 // 
 // Source code created with the help of ChatGPT. It was a great help for me.
 //
@@ -86,6 +86,12 @@ RECT sourceRect = { 500, 500, 2420, 1580 };
 HDC hdcScreen = NULL;
 HWND mainWindow = NULL;
 ViewportTrackingState viewportTracking;
+// Side-by-side output: the glasses run in 3D mode (e.g. 3840x1080) and each
+// eye shows one half. The same viewport is drawn into both halves so the
+// desktop appears as a normal 2D screen.
+enum class SbsSetting { Auto, On, Off };
+SbsSetting sbsSetting = SbsSetting::Auto;
+bool sbsActive = false;
 std::wstring trackingIniPath;
 HWND trackingSettingsWindow = NULL;
 
@@ -154,6 +160,27 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
     trackingIniPath = GetTrackingIniPath();
     viewportTracking.set_settings(load_viewport_tracking_settings(trackingIniPath));
+    {
+        // [device] fusion=true|false  -> 3DoF fusion or raw gyro integration
+        // [device] sbs=auto|on|off    -> side-by-side (3D mode) output
+        wchar_t fusion_text[16]{};
+        GetPrivateProfileStringW(L"device", L"fusion", L"true", fusion_text, 16, trackingIniPath.c_str());
+        const std::wstring fusion_value(fusion_text);
+        const bool fusion = !(fusion_value == L"false" || fusion_value == L"0" ||
+            fusion_value == L"off" || fusion_value == L"no");
+        rokid_device.set_use_fusion(fusion);
+        wchar_t sbs_text[16]{};
+        GetPrivateProfileStringW(L"device", L"sbs", L"auto", sbs_text, 16, trackingIniPath.c_str());
+        const std::wstring sbs_value(sbs_text);
+        if (sbs_value == L"on" || sbs_value == L"true" || sbs_value == L"1") {
+            sbsSetting = SbsSetting::On;
+        }
+        else if (sbs_value == L"off" || sbs_value == L"false" || sbs_value == L"0") {
+            sbsSetting = SbsSetting::Off;
+        }
+        LOG(INFO) << "Device settings: fusion=" << (fusion ? "true" : "false")
+            << ", sbs=" << ws2s(sbs_value);
+    }
 
     // Globale Zeichenfolgen initialisieren
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
@@ -624,6 +651,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                     DeleteObject(info.hbmMask);
                 }
 
+                if (sbsActive) {
+                    // Copy the finished left-eye image into the right eye.
+                    RECT client;
+                    GetClientRect(hWnd, &client);
+                    const LONG eye_width = (client.right - client.left) / 2;
+                    BitBlt(hdc, eye_width, 0, eye_width, client.bottom - client.top,
+                        hdc, 0, 0, SRCCOPY);
+                }
+
                 EndPaint(hWnd, &ps);
         }
         break;
@@ -652,7 +688,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         // change size of source rect
         RECT clientRect;
         GetClientRect(hWnd, &clientRect);
-        sourceRect.right = sourceRect.left + clientRect.right - clientRect.left;
+        sourceRect.right = sourceRect.left + (clientRect.right - clientRect.left) / (sbsActive ? 2 : 1);
         sourceRect.bottom = sourceRect.top + clientRect.bottom - clientRect.top;
         break;
     case WM_MYMESSAGE:
@@ -924,6 +960,7 @@ void RecenterViewport() noexcept
         double discarded_y = 0.0;
         double discarded_z = 0.0;
         rokid_device.get_gyro_angles_since_last_call(discarded_x, discarded_y, discarded_z);
+        rokid_device.recenter();
     }
 
     viewportTracking.recenter();
@@ -1007,7 +1044,7 @@ static bool get_rokid_monitor_handle(struct monitor_struct_typ& monitor_struct) 
 
                     LOG(INFO) << the_out.c_str();
 
-                    if (std::wstring(deviceName.monitorFriendlyDeviceName) == std::wstring(L"Rokid Max")) {
+                    if (Rokid::is_rokid_monitor_name(deviceName.monitorFriendlyDeviceName)) {
                         monitor_struct = element->second;
                         monitor_struct.found = true;
 
@@ -1117,7 +1154,7 @@ bool InitializeRokidWindow(HWND hWnd) {
     }
 
     if (rokid_device.start()) {
-        LOG(INFO) << "Rokid Max USB device found.";
+        LOG(INFO) << ws2s(rokid_device.model()->name) << " USB device found.";
     }
     else {
         LOG(ERROR) << "Did not find Rokid Max.";
@@ -1135,6 +1172,17 @@ bool InitializeRokidWindow(HWND hWnd) {
 
     LOG(INFO) << "Rokid Max Monitor handle found.";
 
+    {
+        const DWORD width = monitor_struct.DevMode.dmPelsWidth;
+        const DWORD height = monitor_struct.DevMode.dmPelsHeight;
+        // 3840x1080 (32:9) is the glasses' side-by-side 3D mode.
+        const bool looks_sbs = height > 0 && width >= height * 3;
+        sbsActive = (sbsSetting == SbsSetting::On) ||
+            (sbsSetting == SbsSetting::Auto && looks_sbs);
+        LOG(INFO) << std::format("Rokid display mode {}x{}, side-by-side output {}",
+            width, height, sbsActive ? "on" : "off");
+    }
+
     // call update window after creating window and maybe rokid handles
     if (UpdateWindow(hWnd) == false) {
         LOG(ERROR) << "'UpdateWindow' failed.";
@@ -1148,7 +1196,7 @@ bool InitializeRokidWindow(HWND hWnd) {
     // change source rect size, because show window could be changed
     RECT clientRect;
     GetClientRect(hWnd, &clientRect);
-    sourceRect.right = sourceRect.left + clientRect.right - clientRect.left;
+    sourceRect.right = sourceRect.left + (clientRect.right - clientRect.left) / (sbsActive ? 2 : 1);
     sourceRect.bottom = sourceRect.top + clientRect.bottom - clientRect.top;
 
     // reset values for virtual screen
@@ -1173,8 +1221,7 @@ bool InitializeRokidWindow(HWND hWnd) {
     SetWindowDisplayAffinity(hWnd, WDA_EXCLUDEFROMCAPTURE);
 
     if (SetWindowPos(hWnd, HWND_TOPMOST, monitor_struct.DevMode.dmPosition.x, monitor_struct.DevMode.dmPosition.y,
-        // I do not know why the size 3840 has to be halved
-        (monitor_struct.DevMode.dmPelsWidth==3840)?monitor_struct.DevMode.dmPelsWidth / 2: monitor_struct.DevMode.dmPelsWidth,
+        monitor_struct.DevMode.dmPelsWidth,
         monitor_struct.DevMode.dmPelsHeight,
         SWP_SHOWWINDOW | SWP_NOZORDER | SWP_NOACTIVATE) == 0)
     {

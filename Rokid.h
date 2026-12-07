@@ -1,32 +1,50 @@
 #pragma once
+#include <atomic>
 #include <cstdint>
 #include <mutex>
-#include <future>
+#include <string>
 #include <thread>
 #include <vector>
 #include <Windows.h>
+
+#include "RokidFusion.h"
+
+// Known Rokid glasses (USB vendor 0x04D2).
+struct RokidModel
+{
+	uint16_t pid;
+	const wchar_t* name;          // USB product name, for logging
+	const wchar_t* monitor_name;  // EDID friendly name Windows reports
+};
 
 class Rokid
 {
 	static const int ROKID_USB_BUFFER_LEN = 0x40;
 
-	// cummulated values for x angle since last request
+	// cummulated raw gyro angles since last request (rad * ns)
 	double cummulated_gyro_x;
-	// cummulated values for y angle since last request
 	double cummulated_gyro_y;
-	// cummulated values for z angle since last request
 	double cummulated_gyro_z;
 	uint64_t _last_sensor_timestamp;
 
+	RokidFusion _fusion;
+	bool _use_fusion = true;
+	uint64_t _packets = 0;
+
 	std::mutex _mutex;
+	std::mutex _write_mutex;
 
-	void rokid_usb_thread( const std::atomic_bool& stop, std::atomic_bool& stopped);
+	void rokid_usb_thread();
 
-	std::thread _usb_thread; 
+	std::thread _usb_thread;
 
 	bool rokid_hmd_usb_init();
 
 	HANDLE _usb_dev = INVALID_HANDLE_VALUE;
+	bool _writable = false;
+	const RokidModel* _model = nullptr;
+	std::wstring _serial;
+	uint16_t _output_report_len = 0;
 
 	// to stop the thread
 	std::atomic_bool _stop;
@@ -39,14 +57,38 @@ public:
 
 	~Rokid();
 
-
 	bool start();
 
 	bool stop();
 
 	bool is_running() noexcept;
 
-	void get_gyro_angles_since_last_call(double &x, double& y, double& z) noexcept;
+	// true: gravity-compensated 3DoF fusion (default). false: raw gyro
+	// integration exactly as the original Rokid Max driver did it.
+	void set_use_fusion(bool enabled) noexcept;
+	bool use_fusion() const noexcept { return _use_fusion; }
 
+	// Angular movement since the previous call, in rad * ns:
+	// x = pitch, y = yaw, z = roll.
+	void get_gyro_angles_since_last_call(double& x, double& y, double& z) noexcept;
+
+	// Absolute 3DoF pose in radians (yaw relative to the last recenter).
+	// Returns false until the fusion has initialised.
+	bool get_orientation(double& yaw, double& pitch, double& roll) noexcept;
+	bool get_orientation_quat(RokidFusion::Quat& q) noexcept;
+
+	// Recenters the absolute yaw and discards pending movement.
+	void recenter() noexcept;
+
+	// Model / identity of the connected glasses, or nullptr if none.
+	const RokidModel* model() const noexcept { return _model; }
+	const std::wstring& serial() const noexcept { return _serial; }
+
+	// True if the friendly monitor name belongs to a supported Rokid model.
+	static bool is_rokid_monitor_name(const wchar_t* friendly_name) noexcept;
+
+	// Sends a raw HID output report to the glasses. The buffer is padded
+	// to the device's output report length; byte 0 is the report ID.
+	// Returns false if the interface is read-only or the write fails.
+	bool send_report(const std::vector<uint8_t>& report) noexcept;
 };
-

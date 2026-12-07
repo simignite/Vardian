@@ -36,6 +36,9 @@
     <ClInclude Include="Rokid.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
+    <ClInclude Include="RokidFusion.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
     <ClInclude Include="Vardian.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
@@ -96,6 +99,9 @@
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="Rokid.cpp">
+      <Filter>Quelldateien</Filter>
+    </ClCompile>
+    <ClCompile Include="RokidFusion.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
     <ClCompile Include="Vardian.cpp">

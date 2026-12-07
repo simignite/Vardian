@@ -1,6 +1,6 @@
 # Vardian
 
-Vardian is a Windows desktop viewport for **Rokid Max** glasses. It displays a native-resolution
+Vardian is a Windows desktop viewport for **Rokid Max** and **Rokid Max 2** glasses. It displays a native-resolution
 region of a larger Windows virtual desktop and moves that region using the glasses' 3DOF IMU.
 
 > [!IMPORTANT]
@@ -8,7 +8,12 @@ region of a larger Windows virtual desktop and moves that region using the glass
 
 ## Highlights
 
-- Detects the Rokid Max display and USB HID interface.
+- Detects the Rokid Max (USB PID `162F`) and Rokid Max 2 (USB PID `2002`) displays and USB HID
+  IMU interfaces.
+- 3DoF sensor fusion (accelerometer + gyroscope, Mahony filter) with automatic gyro bias
+  calibration while the head is still, so turning your head stays horizontal even when it is tilted.
+- Side-by-side output: when the glasses run in 3D mode (3840×1080), the same viewport is drawn
+  for both eyes.
 - Preserves text clarity with pixel-to-pixel `BitBlt` capture—no desktop scaling.
 - Displays a native 1920×1080 region of a larger desktop, such as 3840×2160.
 - Provides smooth, frame-time-aware horizontal and vertical viewport tracking.
@@ -90,6 +95,18 @@ The smoothing value describes the nominal response at 60 Hz. Vardian adjusts the
 coefficient using the measured frame time, so behavior remains similar if the update interval
 varies.
 
+## Device settings
+
+The `[device]` section of `vardian.ini` is edited by hand:
+
+| Setting | Default | Description |
+| --- | ---: | --- |
+| `fusion` | `true` | `true` uses 3DoF fusion: yaw is measured about the world's vertical axis and pitch about the horizon, with gyro bias removed. `false` restores the original raw gyro integration. |
+| `sbs` | `auto` | `auto` mirrors the viewport into both eyes when the Rokid display is at least 3:1 (3840×1080). `on` and `off` force it. |
+
+The fusion calibrates the gyro bias after the glasses have been still for about a second. Keep
+your head still briefly after starting Vardian for the least drift.
+
 ## Configuration file
 
 Default `vardian.ini`:
@@ -101,6 +118,10 @@ vertical_sensitivity=0.4
 smoothing=0.15
 dead_zone=12.0
 lock_vertical=false
+
+[device]
+fusion=true
+sbs=auto
 ```
 
 Missing, malformed, non-finite, or out-of-range numeric values are replaced or clamped to safe
@@ -133,9 +154,11 @@ viewport coordinates. Tracking diagnostics are rate-limited and excluded from Re
 
 ## Current limitations
 
-- Rokid Max is identified by its current display name and USB VID/PID.
-- Tracking uses incremental IMU data rather than an absolute orientation pose. The dead zone limits
-  sensor bias, and Recenter provides an explicit correction when needed.
+- Rokid glasses are identified by their display name (`Rokid Max`, `Rokid Max 2`) and USB VID/PID.
+- Yaw has no absolute reference (the magnetometer is not used), so slow yaw drift is still
+  possible. Bias calibration and the dead zone limit it, and Recenter corrects it.
+- Vardian only reads from the glasses; it does not send commands such as switching between 2D
+  and 3D display modes.
 - Vardian intentionally shows only a native-resolution desktop region; it does not provide a
   scaled overview of the entire virtual desktop.
 - This project does not integrate with SteamVR or OpenXR.
