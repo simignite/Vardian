@@ -325,8 +325,28 @@ export class RokidGlasses extends EventTarget {
     this.dispatchEvent(new CustomEvent('disconnect', { detail: { reason } }));
   }
 
+  /** Diagnostics: what the device is actually sending. */
+  get debugInfo() {
+    return {
+      rawReports: this.rawReports || 0,
+      lastReportId: this.lastReportId,
+      lastReportBytes: this.lastReportBytes,
+      lastHead: this.lastHead || '',
+      fused: this.packets,
+      initialized: this.fusion.initialized,
+      collections: this.device ? this.device.collections.map((c) => '0x' + c.usagePage.toString(16)).join(',') : '',
+    };
+  }
+
   _handleReport(event) {
     const dv = event.data;
+    this.rawReports = (this.rawReports || 0) + 1;
+    this.lastReportId = event.reportId;
+    this.lastReportBytes = dv.byteLength;
+    if (this.rawReports % 50 === 1) {
+      const n = Math.min(12, dv.byteLength);
+      this.lastHead = Array.from({ length: n }, (_, i) => dv.getUint8(i).toString(16).padStart(2, '0')).join(' ');
+    }
     // The glasses use numbered reports whose ID is the packet type; WebHID
     // strips that byte. Offsets below are those of the raw packet (type at 0).
     let type, base;

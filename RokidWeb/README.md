@@ -44,6 +44,7 @@ The page loads three.js from the jsDelivr CDN through the import map in `index.h
 - **R** recenters; **F** toggles fullscreen; **M** cycles the display mode; **Esc** leaves fullscreen.
 - **Display mode:** Auto picks full SBS when the window is at least 3× wider than tall, otherwise 2D. Choose **Half SBS** when the glasses are in half SBS (1920×1080 stereo). Each eye is then rendered squeezed horizontally, and the glasses stretch it back.
 - **Prediction:** how far ahead (ms) the head pose is extrapolated to hide display lag. Raise it if objects trail your head; lower it if they overshoot when you stop.
+- **Low latency** (on by default): uses a "desynchronized" canvas, so in fullscreen Chrome can show frames without waiting for its compositor. This saves about one frame (~16 ms at 60 Hz). Untick it if you see horizontal tearing. The page reloads when you change it.
 - **Focal length (px):** sets the field of view. The default 2360 is about 44° wide per eye. If you ran Vardian's scale calibration, use `focal_px` from `vardian.ini`. When it's right, the "1 m wide panel, 2 m away" matches a real 1 m object 2 m away.
 - **IPD:** your eye spacing.
 
@@ -84,4 +85,11 @@ To supplement an existing WebXR app, keep your XR code for real headsets and, wh
 - **Yaw drifts slowly**, because the magnetometer isn't used. Press R when "ahead" has wandered.
 - Vardian and the page can read the glasses at the same time. Quit Vardian anyway, or set its source display to exclude the glasses, so it isn't scrolling the desktop under the fullscreen page.
 - If **Connect glasses** lists nothing, check that the USB data cable is plugged in. Only the sensor interface (vendor usage page 0xFF00) is offered.
+- **Reducing delay:**
+  1. Keep the page fullscreen on the glasses, with Low latency on.
+  2. Raise **Prediction** until objects stop trailing your head, typically 30–45 ms; back it off if they overshoot when you stop.
+  3. If the glasses offer 90 Hz, use it: each frame is then 11 ms instead of 16.
+  4. Close other GPU-heavy tabs.
+
+  Some delay remains, from the display pipeline: browser, then GPU, then DisplayPort, then the glasses' own processing. Prediction can hide it but can't remove it.
 - Rendering runs at the glasses' refresh rate (60 Hz, or 90 Hz if set) through `requestAnimationFrame`, so the page should be fullscreen on the glasses' display, not on your main monitor, to sync with it.

@@ -4,7 +4,7 @@ import { RokidGlasses } from './rokid-webhid.js';
 // ---------------------------------------------------------------------------
 // Settings (kept in localStorage)
 
-const defaults = { mode: 'auto', predictionMs: 20, focalPx: 2360, ipdMm: 63 };
+const defaults = { mode: 'auto', predictionMs: 30, focalPx: 2360, ipdMm: 63, lowLatency: true };
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('rokid-webhid') || '{}') };
 const save = () => localStorage.setItem('rokid-webhid', JSON.stringify(settings));
 
@@ -15,7 +15,18 @@ const $ = (id) => document.getElementById(id);
 // ---------------------------------------------------------------------------
 // Renderer, rig and scene
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// Low-latency mode: a "desynchronized" canvas lets Chrome put frames on screen
+// without waiting for the page compositor (most effective in fullscreen),
+// saving about one frame of delay. It can show tearing on some GPUs.
+const canvas = document.createElement('canvas');
+const context = canvas.getContext('webgl2', {
+  antialias: true,
+  alpha: false,
+  desynchronized: !!settings.lowLatency,
+  powerPreference: 'high-performance',
+  xrCompatible: true,
+});
+const renderer = new THREE.WebGLRenderer({ canvas, context });
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setClearColor(0x000000, 1); // black = see-through on the glasses
@@ -134,6 +145,11 @@ function bindRange(id, key, format) {
 bindRange('prediction', 'predictionMs', (v) => `${v} ms`);
 bindRange('focal', 'focalPx', (v) => `${v}`);
 bindRange('ipd', 'ipdMm', (v) => `${v}`);
+$('lowLatency').checked = !!settings.lowLatency;
+$('lowLatency').addEventListener('change', () => {
+  settings.lowLatency = $('lowLatency').checked; save();
+  location.reload(); // context attributes are fixed at creation
+});
 $('mode').value = settings.mode;
 $('mode').addEventListener('change', () => { settings.mode = $('mode').value; save(); });
 
@@ -234,6 +250,9 @@ function updateStatus(mode, width, height) {
     const ypr = glasses.getYawPitchRoll(0);
     if (ypr) lines.push(`yaw ${fmt(ypr.yaw)}°  pitch ${fmt(ypr.pitch)}°  roll ${fmt(ypr.roll)}°`);
     else lines.push('Waiting for sensor data…');
+    const d = glasses.debugInfo;
+    lines.push(`raw ${d.rawReports} (id ${d.lastReportId}, ${d.lastReportBytes} B)  fused ${d.fused}  init ${d.initialized}  pages ${d.collections}`);
+    if (d.lastHead) lines.push(`bytes: ${d.lastHead}`);
   }
   lines.push(`Window ${width}x${height}, rendering ${{ mono: '2D', half: 'half SBS', full: 'full SBS' }[mode]}`);
   $('status').textContent = lines.join('\n');
