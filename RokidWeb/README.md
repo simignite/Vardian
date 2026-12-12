@@ -6,7 +6,8 @@ This sample webpage reads the Rokid Max / Max 2 motion sensor directly in Chrome
 |---|---|
 | `rokid-webhid.js` | Reusable module with no dependencies. It finds and opens the glasses, parses sensor packets, and runs the same sensor fusion as DepthTether: Mahony filter, gyro bias calibration while still, and gravity-referenced pitch and roll. It returns the head orientation in three.js axes. |
 | `main.js` | The demo: a three.js stereo rig, display modes, fullscreen on the glasses, and a WebXR fallback. |
-| `index.html` | Page and settings panel. |
+| `stereo-gallery.js` | Stereo image viewer: lists a local folder, works out each image's layout from its file name, and shows each eye its own image. |
+| `index.html` | Page, settings panel and stereo image panel. |
 
 ## Why not plain WebXR?
 
@@ -23,8 +24,10 @@ If a real WebXR headset is present, an **Enter VR (WebXR)** button appears. The 
 WebHID only works on a secure page: `https://` or `http://localhost`. Opening the file directly (`file://`) won't work. From the repository root:
 
 ```powershell
-python -m http.server 8123 --bind 127.0.0.1 --directory RokidWeb
+py -m http.server 8123 --bind 127.0.0.1 --directory RokidWeb
 ```
+
+(`py` is the Python launcher. Plain `python` can open the Microsoft Store instead, when Windows' "App execution alias" for Python comes first on PATH.)
 
 Then, in **Chrome or Edge**:
 
@@ -49,6 +52,33 @@ The page loads three.js from the jsDelivr CDN through the import map in `index.h
 - **IPD:** your eye spacing.
 
 Settings are saved in the browser's localStorage.
+
+## Viewing stereo images from a folder
+
+The **Stereo images** panel previews side-by-side and cross-eyed images stored on this PC, with each eye seeing its own half, so the depth shows on the glasses.
+
+1. Click **Add folder…** and choose a folder, for example `C:\Users\<you>\Pictures\stereo_out\disaster_recovery\backgrounds`. Chrome asks once whether the page may view the folder's files.
+2. The images in that folder are listed (subfolders such as `depth_export` are not scanned). Click one, or use **←** / **→**, which also work in fullscreen.
+3. Add more folders the same way, for example `…\disaster_recovery\sprites`. **←** / **→** step through all open folders.
+
+Chrome remembers the folders. On a later visit, each one shows as an **Open *name*** button: one click grants access again and lists it. **×** forgets a folder. Browsers that lack the folder picker get Chrome's "upload a folder" dialog instead. Nothing is uploaded; the files are only read locally.
+
+The layout comes from the file name:
+
+| File name contains | Shown as |
+|---|---|
+| `LRF`, `SBS`, `Full_SBS`, `parallel` | Parallel side by side: left half → left eye |
+| `RLF`, `cross` | Cross-eyed: left half → **right** eye |
+| `Half_SBS`, `HSBS` | Half SBS: each half is stretched back to full width |
+| `_left` and `_right` (two files, for example `Dev_left_rgba.png` + `Dev_right_rgba.png`) | One image, one file per eye. Transparent PNGs float in the room. |
+| none of these | Mono (same image to both eyes) |
+
+Files named `depth`, `normal` or `mask` are skipped. If a file is named the wrong way, use the **Layout** menu to override it, or **Swap eyes** (**X**) if the depth looks inside out.
+
+- **View**: *Fixed in the room* places the image where you are looking and leaves it there; **Place in front** (**P**) moves it to your current gaze. *Fill my view* keeps it centred in front of you as you turn (**V** switches).
+- **Size** and **Distance**: the image is fitted into a 16:9 frame of this width, at this distance. Real-world scale doesn't matter for stereo photos: the depth comes from the image itself. Pick what is comfortable. A typical choice is about 2 m wide at 2.5 m.
+- The demo scene is hidden while an image is shown, unless **Demo scene** is ticked. **C** closes the image.
+- To check the stereo without the glasses, set **Display mode** to Full SBS. The two halves of the page are then the two eyes.
 
 ## Using the module in your own page
 

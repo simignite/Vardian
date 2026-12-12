@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { RokidGlasses } from './rokid-webhid.js';
+import { StereoGallery, LEFT_EYE_LAYER, RIGHT_EYE_LAYER } from './stereo-gallery.js';
 
 // ---------------------------------------------------------------------------
 // Settings (kept in localStorage)
 
-const defaults = { mode: 'auto', predictionMs: 30, focalPx: 2360, ipdMm: 63, lowLatency: true, recenterOnPutOn: true };
+const defaults = {
+  mode: 'auto', predictionMs: 30, focalPx: 2360, ipdMm: 63, lowLatency: true, recenterOnPutOn: true,
+  galleryView: 'room', galleryWidth: 2.0, galleryDistance: 2.5, keepDemo: false,
+};
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('rokid-webhid') || '{}') };
 const save = () => localStorage.setItem('rokid-webhid', JSON.stringify(settings));
 
@@ -41,18 +45,27 @@ scene.add(head);
 const leftEye = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
 const rightEye = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
 head.add(leftEye, rightEye);
+// Stereo images: each eye camera also sees its own layer.
+leftEye.layers.enable(LEFT_EYE_LAYER);
+rightEye.layers.enable(RIGHT_EYE_LAYER);
 
 // Camera used by WebXR (three positions it from the headset itself).
 const xrCamera = new THREE.PerspectiveCamera(70, 1, 0.05, 200);
 scene.add(xrCamera);
 
 const spinners = [];
-buildScene(scene);
+const demo = new THREE.Group();
+scene.add(demo);
+buildScene(demo);
+
+const gallery = new StereoGallery(scene, head);
 
 // ---------------------------------------------------------------------------
 // Glasses
 
 const glasses = new RokidGlasses();
+// For experimenting from the browser console.
+window.depthTether = { glasses, gallery, scene, head, THREE };
 const basis = new THREE.Matrix4();
 const vRight = new THREE.Vector3(), vUp = new THREE.Vector3(), vBack = new THREE.Vector3();
 
@@ -162,6 +175,7 @@ $('mode').addEventListener('change', () => { settings.mode = $('mode').value; sa
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   const key = e.key.toLowerCase();
+  if (galleryKey(e)) { e.preventDefault(); return; }
   if (key === 'r') glasses.recenter();
   else if (key === 'f') fullscreenOnGlasses();
   else if (key === 'm') {
@@ -173,6 +187,116 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('resize', () => renderer.setSize(window.innerWidth, window.innerHeight));
 
 function showError(text) { $('error').textContent = text; }
+
+// ---------------------------------------------------------------------------
+// Stereo image gallery
+
+const galleryViews = ['room', 'view'];
+gallery.widthM = settings.galleryWidth;
+gallery.distanceM = settings.galleryDistance;
+gallery.setViewMode(settings.galleryView);
+
+$('addFolder').addEventListener('click', async () => {
+  showError('');
+  if (StereoGallery.canPickFolders) {
+    try { await gallery.pickFolder(); } catch (err) { if (err.name !== 'AbortError') showError(String(err.message || err)); }
+  } else {
+    $('folderInput').click();
+  }
+});
+$('folderInput').addEventListener('change', (e) => { gallery.addFileList(e.target.files); e.target.value = ''; });
+$('prevImage').addEventListener('click', () => gallery.step(-1));
+$('nextImage').addEventListener('click', () => gallery.step(1));
+$('closeImage').addEventListener('click', () => gallery.close());
+$('placeImage').addEventListener('click', () => gallery.placeInFront());
+$('swapEyes').addEventListener('click', () => gallery.toggleSwap());
+$('imageList').addEventListener('change', () => {
+  const [f, i] = $('imageList').value.split(':').map(Number);
+  const folder = gallery.folders[f];
+  if (folder) gallery.show(folder, i);
+});
+$('layoutOverride').addEventListener('change', () => gallery.setLayoutOverride($('layoutOverride').value));
+$('galleryView').value = settings.galleryView;
+$('galleryView').addEventListener('change', () => setGalleryView($('galleryView').value));
+bindRange('galleryWidth', 'galleryWidth', (v) => `${v.toFixed(1)} m`);
+bindRange('galleryDistance', 'galleryDistance', (v) => `${v.toFixed(1)} m`);
+$('galleryWidth').addEventListener('input', () => { gallery.widthM = settings.galleryWidth; gallery.relayout(); });
+$('galleryDistance').addEventListener('input', () => { gallery.distanceM = settings.galleryDistance; gallery.relayout(); });
+$('keepDemo').checked = !!settings.keepDemo;
+$('keepDemo').addEventListener('change', () => { settings.keepDemo = $('keepDemo').checked; save(); });
+
+gallery.addEventListener('error', (e) => showError(`Could not open image: ${e.detail.message || e.detail}`));
+gallery.addEventListener('change', renderGallery);
+gallery.restore();
+renderGallery();
+
+function setGalleryView(view) {
+  settings.galleryView = view;
+  $('galleryView').value = view;
+  save();
+  gallery.setViewMode(view);
+}
+
+function renderGallery() {
+  // Remembered / open folders
+  const list = $('folderList');
+  list.replaceChildren();
+  gallery.folders.forEach((folder) => {
+    const chip = document.createElement('div');
+    chip.className = 'folder' + (folder.open ? ' open' : '');
+    const open = document.createElement('button');
+    open.textContent = folder.open ? `${folder.name} (${folder.items.length})` : `Open ${folder.name}`;
+    open.title = folder.open ? 'Read this folder again' : 'Open this remembered folder';
+    open.addEventListener('click', async () => {
+      showError('');
+      try { await gallery.openFolder(folder); } catch (err) { showError(String(err.message || err)); }
+    });
+    const forget = document.createElement('button');
+    forget.textContent = '×';
+    forget.title = 'Forget this folder';
+    forget.addEventListener('click', () => gallery.forgetFolder(folder));
+    chip.append(open, forget);
+    list.append(chip);
+  });
+
+  // Images, grouped by folder
+  const select = $('imageList');
+  select.replaceChildren();
+  gallery.folders.forEach((folder, f) => {
+    if (!folder.open || !folder.items.length) return;
+    const group = document.createElement('optgroup');
+    group.label = folder.name;
+    folder.items.forEach((item, i) => {
+      const opt = document.createElement('option');
+      opt.value = `${f}:${i}`;
+      opt.textContent = `${item.title}  [${{ parallel: 'SBS', cross: 'cross', pair: 'L+R', mono: 'mono' }[item.layout]}]`;
+      group.append(opt);
+    });
+    select.append(group);
+  });
+  if (gallery.current) select.value = `${gallery.folders.indexOf(gallery.current.folder)}:${gallery.current.index}`;
+
+  const hasImages = gallery.allEntries.length > 0;
+  $('prevImage').disabled = $('nextImage').disabled = !hasImages;
+  for (const id of ['closeImage', 'placeImage', 'swapEyes']) $(id).disabled = !gallery.active;
+  $('imageInfo').textContent = gallery.active ? gallery.describe()
+    : hasImages ? 'Choose an image, or press → in fullscreen.'
+    : gallery.folders.length ? 'Open a folder to list its images.' : '';
+}
+
+function galleryKey(e) {
+  switch (e.key) {
+    case 'ArrowRight': case 'PageDown': gallery.step(1); return true;
+    case 'ArrowLeft': case 'PageUp': gallery.step(-1); return true;
+  }
+  switch (e.key.toLowerCase()) {
+    case 'p': gallery.placeInFront(); return true;
+    case 'x': gallery.toggleSwap(); return true;
+    case 'c': gallery.close(); return true;
+    case 'v': setGalleryView(galleryViews[(galleryViews.indexOf(settings.galleryView) + 1) % galleryViews.length]); return true;
+  }
+  return false;
+}
 
 // ---------------------------------------------------------------------------
 // Frame loop
@@ -208,6 +332,8 @@ renderer.setAnimationLoop(() => {
   const mode = resolveMode(width, height);
   const fov = 2 * Math.atan(EYE_HEIGHT_PX / 2 / settings.focalPx) * THREE.MathUtils.RAD2DEG;
   const half = settings.ipdMm / 2000;
+  gallery.update(fov, mode === 'full' ? (width / 2) / height : width / height);
+  demo.visible = !gallery.active || settings.keepDemo;
 
   if (mode === 'mono') {
     leftEye.position.set(0, 0, 0);

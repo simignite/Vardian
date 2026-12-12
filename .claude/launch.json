@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "rokid-web",
-      "runtimeExecutable": "python",
+      "runtimeExecutable": "py",
       "runtimeArgs": ["-m", "http.server", "8123", "--bind", "127.0.0.1", "--directory", "RokidWeb"],
       "port": 8123
     }

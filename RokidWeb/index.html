@@ -34,7 +34,22 @@
   #error { color: #f88; font-size: 12.5px; }
   kbd { background: #333; border-radius: 3px; padding: 0 4px; font-size: 12px; }
   /* In fullscreen on the glasses the panel would sit in one eye: hide it. */
-  :fullscreen #panel { display: none; }
+  #gallery {
+    position: fixed; top: 12px; right: 12px; width: 360px; max-height: calc(100vh - 24px); overflow: auto; padding: 14px 16px;
+    background: rgba(24, 26, 30, 0.92); border: 1px solid #333; border-radius: 10px; box-sizing: border-box;
+  }
+  #gallery h2 { font-size: 14px; margin: 0 0 8px; }
+  #folderList { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .folder { display: flex; }
+  .folder button { border-radius: 6px 0 0 6px; padding: 4px 8px; font-size: 12.5px; }
+  .folder button + button { border-radius: 0 6px 6px 0; border-left: none; padding: 4px 7px; }
+  .folder.open button:first-child { background: #1d3b5c; border-color: #2f5d8c; }
+  #imageList { width: 100%; height: 220px; font-size: 12.5px; }
+  #imageInfo { white-space: pre-wrap; font-size: 12.5px; color: #9ad; min-height: 2.8em; margin: 6px 0; }
+  #gallery .row label { flex: 0 0 90px; }
+  #gallery select:not(#imageList) { flex: 1; }
+  /* In fullscreen on the glasses the panels would sit in one eye: hide them. */
+  :fullscreen #panel, :fullscreen #gallery { display: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -65,6 +80,40 @@
   <div id="status">Not connected</div>
   <div id="error"></div>
   <p><kbd>R</kbd> recenter &nbsp; <kbd>F</kbd> fullscreen &nbsp; <kbd>M</kbd> next mode &nbsp; <kbd>Esc</kbd> leave fullscreen</p>
+</div>
+<div id="gallery">
+  <h2>Stereo images</h2>
+  <p style="margin:4px 0;color:#aaa;font-size:12.5px">Side-by-side, cross-eyed or left/right image pairs from a folder on this PC, shown with each eye seeing its own image.</p>
+  <div class="buttons">
+    <button id="addFolder" class="primary">Add folder…</button>
+    <input id="folderInput" type="file" webkitdirectory multiple hidden>
+  </div>
+  <div id="folderList"></div>
+  <select id="imageList" size="10"></select>
+  <div id="imageInfo"></div>
+  <div class="buttons">
+    <button id="prevImage" disabled>◀ Prev</button>
+    <button id="nextImage" disabled>Next ▶</button>
+    <button id="placeImage" disabled>Place in front</button>
+    <button id="swapEyes" disabled>Swap eyes</button>
+    <button id="closeImage" disabled>Close</button>
+  </div>
+  <div class="row"><label for="layoutOverride">Layout</label>
+    <select id="layoutOverride">
+      <option value="">From file name</option>
+      <option value="parallel">Parallel SBS (left | right)</option>
+      <option value="cross">Cross-eyed (right | left)</option>
+      <option value="mono">Mono</option>
+    </select></div>
+  <div class="row"><label for="galleryView">View</label>
+    <select id="galleryView">
+      <option value="room">Fixed in the room</option>
+      <option value="view">Fill my view (follows head)</option>
+    </select></div>
+  <div class="row"><label for="galleryWidth" title="Width of the 16:9 frame the image is fitted into">Size</label><input id="galleryWidth" type="range" min="0.4" max="5" step="0.1"><output id="galleryWidthOut"></output></div>
+  <div class="row"><label for="galleryDistance">Distance</label><input id="galleryDistance" type="range" min="0.5" max="8" step="0.1"><output id="galleryDistanceOut"></output></div>
+  <div class="row"><label for="keepDemo">Demo scene</label><input id="keepDemo" type="checkbox"><span style="color:#888;font-size:12px">keep it visible behind images</span></div>
+  <p style="margin:6px 0 0;color:#aaa;font-size:12.5px"><kbd>←</kbd>/<kbd>→</kbd> previous/next &nbsp; <kbd>P</kbd> place in front &nbsp; <kbd>X</kbd> swap eyes &nbsp; <kbd>V</kbd> view &nbsp; <kbd>C</kbd> close</p>
 </div>
 <script type="module" src="./main.js"></script>
 </body>
